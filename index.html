@@ -1,0 +1,3619 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snack - React Native in the Browser</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel Standalone for live JSX / ES6+ transpilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap');
+
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .font-mono-code {
+      font-family: var(--font-mono);
+      font-variant-ligatures: none;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(130, 140, 160, 0.25);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(130, 140, 160, 0.45);
+    }
+
+    /* Code Editor Overlay Synchronization */
+    .editor-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .editor-textarea,
+    .editor-highlight {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 16px 16px 16px 54px;
+      border: 0;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 22px;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+      box-sizing: border-box;
+    }
+    .editor-textarea {
+      color: transparent;
+      background: transparent;
+      caret-color: #60a5fa;
+      z-index: 2;
+      resize: none;
+      outline: none;
+    }
+    .editor-highlight {
+      z-index: 0;
+      pointer-events: none;
+      color: #e2e8f0;
+    }
+    .light .editor-highlight {
+      color: #1e293b;
+    }
+    .tok-kw { color: #c084fc; font-weight: 500; }
+    .tok-str { color: #34d399; }
+    .tok-num { color: #fb923c; }
+    .tok-attr { color: #38bdf8; }
+    .tok-com { color: #64748b; font-style: italic; }
+    .tok-comp { color: #fbbf24; }
+    .light .tok-kw { color: #7c3aed; }
+    .light .tok-str { color: #059669; }
+    .light .tok-num { color: #d97706; }
+    .light .tok-attr { color: #0284c7; }
+    .light .tok-com { color: #94a3b8; font-style: italic; }
+    .light .tok-comp { color: #b45309; }
+
+    /* Inline Ghost Text Layer */
+    .editor-ghost {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 16px 16px 16px 54px;
+      border: 0;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 22px;
+      tab-size: 2;
+      white-space: pre;
+      overflow: hidden;
+      box-sizing: border-box;
+      pointer-events: none;
+      z-index: 1;
+      color: transparent;
+    }
+    .ghost-suggestion {
+      color: rgba(148, 163, 184, 0.52);
+      font-style: italic;
+    }
+    .light .ghost-suggestion {
+      color: rgba(100, 116, 139, 0.58);
+    }
+
+    /* Device Frame Transitions */
+    .device-bezel {
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .light .device-bezel {
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(15, 23, 42, 0.1);
+    }
+
+    /* Custom Animations for RN Animated polyfill */
+    @keyframes rn-spin {
+      to { transform: rotate(360deg); }
+    }
+    .rn-spinner {
+      animation: rn-spin 0.85s linear infinite;
+    }
+
+    /* Ensure React Native flex: 1 root containers never collapse inside preview */
+    #preview-root {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0%;
+      width: 100%;
+      height: 100%;
+      min-height: 100%;
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            snack: {
+              darkBg: '#0b0e14',
+              darkPanel: '#11151d',
+              darkElevated: '#181e29',
+              darkBorder: '#232a38',
+              accent: '#4630eb',
+              accentHover: '#5844f5',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+    // =========================================================================
+    // 1. PROJECT TEMPLATES & DEFAULT STARTER FILES
+    // =========================================================================
+    const TEMPLATES = {
+      starter: {
+        name: "Hello World & AssetExample",
+        description: "Default Expo Snack project with Card, AssetExample, and interactive counter.",
+        files: {
+          "App.js": `import React, { useState } from 'react';
+import { Text, View, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView } from 'react-native';
+import Constants from 'expo-constants';
+import { Card } from 'react-native-paper';
+
+// You can import from local files
+import AssetExample from './components/AssetExample';
+
+export default function App() {
+  const [count, setCount] = useState(0);
+
+  const handlePress = () => {
+    const next = count + 1;
+    setCount(next);
+    console.log(\`Button tapped! Counter is now \${next}\`);
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text style={styles.paragraph}>
+          Change code in the editor and watch it change on your phone! Save to get a shareable url.
+        </Text>
+
+        <Card style={styles.card}>
+          <AssetExample />
+        </Card>
+
+        <View style={styles.counterBox}>
+          <Text style={styles.counterLabel}>Interactive State Demo</Text>
+          <Text style={styles.counterValue}>{count}</Text>
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.primaryBtn} onPress={handlePress}>
+              <Text style={styles.primaryBtnText}>Increment +</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={() => {
+                setCount(0);
+                console.warn('Counter reset to 0');
+              }}
+            >
+              <Text style={styles.secondaryBtnText}>Reset</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#ecf0f1',
+  },
+  scrollContent: {
+    paddingTop: 24,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+  },
+  paragraph: {
+    margin: 12,
+    fontSize: 16,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    color: '#2c3e50',
+    lineHeight: 22,
+  },
+  card: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#ffffff',
+    marginVertical: 8,
+  },
+  counterBox: {
+    marginTop: 16,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+  },
+  counterLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  counterValue: {
+    fontSize: 42,
+    fontWeight: '800',
+    color: '#4630eb',
+    marginVertical: 8,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  primaryBtn: {
+    backgroundColor: '#4630eb',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+  },
+  primaryBtnText: {
+    color: '#ffffff',
+    fontWeight: '600',
+    fontSize: 15,
+  },
+  secondaryBtn: {
+    backgroundColor: '#e2e8f0',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  secondaryBtnText: {
+    color: '#334155',
+    fontWeight: '600',
+    fontSize: 15,
+  },
+});`,
+          "components/AssetExample.js": `import React from 'react';
+import { Text, View, StyleSheet, Image } from 'react-native';
+
+export default function AssetExample() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.paragraph}>
+        Local files and assets can be imported by dragging and dropping them into the editor
+      </Text>
+      <View style={styles.logoBadge}>
+        <Text style={styles.expoTriangle}>▲</Text>
+      </View>
+      <Text style={styles.caption}>Expo SDK Component Ready</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  paragraph: {
+    marginBottom: 18,
+    marginTop: 0,
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    color: '#34495e',
+    lineHeight: 20,
+  },
+  logoBadge: {
+    height: 76,
+    width: 76,
+    borderRadius: 20,
+    backgroundColor: '#11151d',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  expoTriangle: {
+    color: '#ffffff',
+    fontSize: 34,
+    fontWeight: 'bold',
+  },
+  caption: {
+    fontSize: 12,
+    color: '#7f8c8d',
+    fontWeight: '500',
+  },
+});`,
+          "package.json": `{
+  "dependencies": {
+    "expo-constants": "~17.0.3",
+    "react-native-paper": "5.12.5",
+    "@expo/vector-icons": "^14.0.0"
+  }
+}`,
+          "README.md": `# Sample Snack app
+
+Open the \`App.js\` file to start writing some code. You can preview the changes directly on your phone or tablet by scanning the **QR code** or use the iOS or Android emulators.`
+        }
+      },
+      todo: {
+        name: "Todo List App",
+        description: "Task manager with TextInput, FlatList, Switch, and state filtering.",
+        files: {
+          "App.js": `import React, { useState } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  SafeAreaView,
+  Switch
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+export default function App() {
+  const [task, setTask] = useState('');
+  const [hideCompleted, setHideCompleted] = useState(false);
+  const [items, setItems] = useState([
+    { id: '1', title: 'Explore Expo Snack live preview', done: true },
+    { id: '2', title: 'Test iOS & Android simulators', done: false },
+    { id: '3', title: 'Inspect console logs below', done: false },
+  ]);
+
+  const addTask = () => {
+    if (!task.trim()) return;
+    const newItem = {
+      id: String(Date.now()),
+      title: task.trim(),
+      done: false,
+    };
+    setItems([newItem, ...items]);
+    console.log('Added task:', newItem.title);
+    setTask('');
+  };
+
+  const toggleItem = (id) => {
+    setItems(items.map(it => it.id === id ? { ...it, done: !it.done } : it));
+  };
+
+  const deleteItem = (id) => {
+    setItems(items.filter(it => it.id !== id));
+    console.warn('Deleted task ID:', id);
+  };
+
+  const visibleItems = hideCompleted ? items.filter(i => !i.done) : items;
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Tasks</Text>
+        <View style={styles.filterRow}>
+          <Text style={styles.filterLabel}>Hide done</Text>
+          <Switch value={hideCompleted} onValueChange={setHideCompleted} />
+        </View>
+      </View>
+
+      <View style={styles.inputRow}>
+        <TextInput
+          style={styles.input}
+          placeholder="Add a new task..."
+          value={task}
+          onChangeText={setTask}
+          onSubmitEditing={addTask}
+        />
+        <TouchableOpacity style={styles.addBtn} onPress={addTask}>
+          <Text style={styles.addBtnText}>+</Text>
+        </TouchableOpacity>
+      </View>
+
+      <FlatList
+        data={visibleItems}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.list}
+        renderItem={({ item }) => (
+          <View style={styles.todoCard}>
+            <TouchableOpacity style={styles.todoLeft} onPress={() => toggleItem(item.id)}>
+              <View style={[styles.checkbox, item.done && styles.checkboxDone]}>
+                {item.done && <Text style={styles.checkmark}>✓</Text>}
+              </View>
+              <Text style={[styles.todoText, item.done && styles.todoTextDone]}>
+                {item.title}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => deleteItem(item.id)}>
+              <Text style={styles.deleteText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  filterLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  inputRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 20,
+    marginBottom: 16,
+    gap: 10,
+  },
+  input: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: '#0f172a',
+  },
+  addBtn: {
+    backgroundColor: '#4630eb',
+    width: 46,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addBtnText: {
+    color: '#ffffff',
+    fontSize: 24,
+    fontWeight: '600',
+  },
+  list: {
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+  },
+  todoCard: {
+    backgroundColor: '#ffffff',
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  todoLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#94a3b8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxDone: {
+    backgroundColor: '#10b981',
+    borderColor: '#10b981',
+  },
+  checkmark: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  todoText: {
+    fontSize: 15,
+    color: '#1e293b',
+    fontWeight: '500',
+  },
+  todoTextDone: {
+    textDecorationLine: 'line-through',
+    color: '#94a3b8',
+  },
+  deleteText: {
+    color: '#ef4444',
+    fontSize: 16,
+    paddingHorizontal: 6,
+  },
+});`,
+          "package.json": `{
+  "dependencies": {
+    "@expo/vector-icons": "^14.0.0",
+    "expo-constants": "~17.0.3"
+  }
+}`,
+          "README.md": `# Todo List App\n\nDemonstrates \`FlatList\`, \`TextInput\`, \`Switch\`, and local component state.`
+        }
+      },
+      profile: {
+        name: "Profile Card & Flex Layout",
+        description: "Modern mobile social profile UI showcasing Flexbox, stats grid, and follow toggle.",
+        files: {
+          "App.js": `import React, { useState } from 'react';
+import { StyleSheet, Text, View, TouchableOpacity, ScrollView, SafeAreaView, Alert } from 'react-native';
+import ProfileStats from './components/ProfileStats';
+
+export default function App() {
+  const [following, setFollowing] = useState(false);
+
+  const toggleFollow = () => {
+    const next = !following;
+    setFollowing(next);
+    console.log(next ? 'Followed Maya Lin' : 'Unfollowed Maya Lin');
+  };
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.banner} />
+
+        <View style={styles.profileHeader}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>ML</Text>
+          </View>
+          <Text style={styles.name}>Maya Lin</Text>
+          <Text style={styles.handle}>@mayalin · Mobile Architect</Text>
+          <Text style={styles.bio}>
+            Building fluid cross-platform experiences with React Native, Expo, and Reanimated.
+          </Text>
+
+          <View style={styles.actions}>
+            <TouchableOpacity
+              style={[styles.followBtn, following && styles.followingBtn]}
+              onPress={toggleFollow}
+            >
+              <Text style={[styles.followText, following && styles.followingText]}>
+                {following ? 'Following ✓' : 'Follow'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.msgBtn}
+              onPress={() => {
+                console.log('Opening direct message sheet...');
+                Alert.alert('Direct Message', 'Say hello to Maya Lin!');
+              }}
+            >
+              <Text style={styles.msgText}>Message</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <ProfileStats followers={following ? '12.8k' : '12.7k'} />
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Featured Snacks</Text>
+          {['Gesture Bottom Sheet', 'Custom Tab Bar', '3D Card Tilt'].map((item, i) => (
+            <View key={i} style={styles.projectRow}>
+              <View style={styles.projectDot} />
+              <Text style={styles.projectName}>{item}</Text>
+              <Text style={styles.projectTag}>SDK 52</Text>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#ffffff' },
+  content: { paddingBottom: 30 },
+  banner: { height: 110, backgroundColor: '#4630eb' },
+  profileHeader: { alignItems: 'center', paddingHorizontal: 20, marginTop: -42 },
+  avatar: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: '#1e293b',
+    borderWidth: 4,
+    borderColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: '#ffffff', fontSize: 26, fontWeight: '800' },
+  name: { fontSize: 22, fontWeight: '800', color: '#0f172a', marginTop: 10 },
+  handle: { fontSize: 13, color: '#64748b', marginTop: 2 },
+  bio: { fontSize: 14, color: '#334155', textAlign: 'center', marginTop: 10, lineHeight: 20 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  followBtn: {
+    backgroundColor: '#4630eb',
+    paddingVertical: 10,
+    paddingHorizontal: 26,
+    borderRadius: 20,
+  },
+  followingBtn: { backgroundColor: '#e2e8f0' },
+  followText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  followingText: { color: '#0f172a' },
+  msgBtn: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+  },
+  msgText: { color: '#0f172a', fontWeight: '600', fontSize: 14 },
+  section: { paddingHorizontal: 20, marginTop: 20 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginBottom: 12 },
+  projectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  projectDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#4630eb', marginRight: 10 },
+  projectName: { flex: 1, fontSize: 14, fontWeight: '600', color: '#1e293b' },
+  projectTag: { fontSize: 11, color: '#64748b', backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+});`,
+          "components/ProfileStats.js": `import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+
+export default function ProfileStats({ followers }) {
+  const stats = [
+    { label: 'Snacks', value: '48' },
+    { label: 'Followers', value: followers },
+    { label: 'Following', value: '312' },
+  ];
+
+  return (
+    <View style={styles.row}>
+      {stats.map((s, idx) => (
+        <View key={idx} style={styles.cell}>
+          <Text style={styles.val}>{s.value}</Text>
+          <Text style={styles.lbl}>{s.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    marginHorizontal: 20,
+    marginTop: 20,
+    backgroundColor: '#f8fafc',
+    borderRadius: 14,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  cell: { flex: 1, alignItems: 'center' },
+  val: { fontSize: 18, fontWeight: '800', color: '#0f172a' },
+  lbl: { fontSize: 12, color: '#64748b', marginTop: 2 },
+});`,
+          "package.json": `{
+  "dependencies": {
+    "expo-constants": "~17.0.3"
+  }
+}`,
+          "README.md": `# Profile Card & Flex Layout\n\nShowcases multi-component architecture and React Native Flexbox layouts.`
+        }
+      },
+      animations: {
+        name: "Animations & Interactive Controls",
+        description: "Interactive spring/pulse scaler, ActivityIndicator loader, and dynamic theme cards.",
+        files: {
+          "App.js": `import React, { useState, useEffect } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TouchableOpacity,
+  ActivityIndicator,
+  SafeAreaView,
+  ScrollView
+} from 'react-native';
+
+export default function App() {
+  const [scale, setScale] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [activeColor, setActiveColor] = useState('#4630eb');
+
+  const palette = ['#4630eb', '#ec4899', '#10b981', '#f59e0b', '#06b6d4'];
+
+  const triggerPulse = () => {
+    setScale(1.22);
+    setRotation((r) => r + 45);
+    console.log('Triggered spring pulse & 45deg rotation');
+    setTimeout(() => setScale(1), 220);
+  };
+
+  const simulateFetch = () => {
+    setLoading(true);
+    console.log('Fetching remote bundle...');
+    setTimeout(() => {
+      setLoading(false);
+      console.log('Bundle loaded successfully!');
+    }, 1200);
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.heading}>Motion & Interactive UI</Text>
+        <Text style={styles.sub}>Tap the shape or controls below to animate transforms</Text>
+
+        <View style={styles.stage}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={triggerPulse}
+            style={[
+              styles.animatedBox,
+              {
+                backgroundColor: activeColor,
+                transform: [{ scale }, { rotate: \`\${rotation}deg\` }],
+              },
+            ]}
+          >
+            <Text style={styles.boxIcon}>⚡</Text>
+            <Text style={styles.boxLabel}>TAP ME</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.paletteRow}>
+          {palette.map((hex) => (
+            <TouchableOpacity
+              key={hex}
+              onPress={() => {
+                setActiveColor(hex);
+                console.log('Selected accent:', hex);
+              }}
+              style={[
+                styles.swatch,
+                { backgroundColor: hex },
+                activeColor === hex && styles.swatchActive,
+              ]}
+            />
+          ))}
+        </View>
+
+        <View style={styles.loaderCard}>
+          <Text style={styles.loaderTitle}>ActivityIndicator Demo</Text>
+          {loading ? (
+            <View style={styles.loadingRow}>
+              <ActivityIndicator size="large" color={activeColor} />
+              <Text style={styles.loadingText}>Syncing assets...</Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.actionBtn, { backgroundColor: activeColor }]}
+              onPress={simulateFetch}
+            >
+              <Text style={styles.actionBtnText}>Simulate Async Load</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0f172a' },
+  content: { padding: 20, alignItems: 'center' },
+  heading: { fontSize: 22, fontWeight: '800', color: '#f8fafc', marginTop: 10 },
+  sub: { fontSize: 13, color: '#94a3b8', marginTop: 4, textAlign: 'center' },
+  stage: {
+    height: 200,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 16,
+  },
+  animatedBox: {
+    width: 120,
+    height: 120,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxIcon: { fontSize: 34 },
+  boxLabel: { color: '#ffffff', fontWeight: '800', fontSize: 11, marginTop: 4, letterSpacing: 1 },
+  paletteRow: { flexDirection: 'row', gap: 12, marginBottom: 24 },
+  swatch: { width: 34, height: 34, borderRadius: 17 },
+  swatchActive: { borderWidth: 3, borderColor: '#ffffff' },
+  loaderCard: {
+    width: '100%',
+    backgroundColor: '#1e293b',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+  },
+  loaderTitle: { color: '#e2e8f0', fontSize: 14, fontWeight: '700', marginBottom: 14 },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
+  loadingText: { color: '#94a3b8', fontSize: 14 },
+  actionBtn: { paddingVertical: 12, paddingHorizontal: 22, borderRadius: 10 },
+  actionBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+});`,
+          "package.json": `{
+  "dependencies": {
+    "expo-constants": "~17.0.3"
+  }
+}`,
+          "README.md": `# Animations & Gestures\n\nInteractive transform scaling, rotation, and \`ActivityIndicator\` showcase.`
+        }
+      }
+    };
+
+    // =========================================================================
+    // 2. REACT NATIVE WEB RUNTIME SHIM & MODULE EVALUATOR
+    // =========================================================================
+    function flattenStyle(style) {
+      if (!style) return {};
+      if (Array.isArray(style)) {
+        return style.reduce((acc, item) => ({ ...acc, ...flattenStyle(item) }), {});
+      }
+      if (typeof style !== 'object') return {};
+
+      const mapped = { ...style };
+
+      // React Native Flex defaults (column by default in RN!)
+      if (mapped.display === undefined) {
+        mapped.display = 'flex';
+      }
+      if (mapped.flexDirection === undefined) {
+        mapped.flexDirection = 'column';
+      }
+      if (mapped.boxSizing === undefined) {
+        mapped.boxSizing = 'border-box';
+      }
+
+      // Shorthand spacing mappings
+      if (mapped.paddingHorizontal !== undefined) {
+        mapped.paddingLeft = mapped.paddingHorizontal;
+        mapped.paddingRight = mapped.paddingHorizontal;
+        delete mapped.paddingHorizontal;
+      }
+      if (mapped.paddingVertical !== undefined) {
+        mapped.paddingTop = mapped.paddingVertical;
+        mapped.paddingBottom = mapped.paddingVertical;
+        delete mapped.paddingVertical;
+      }
+      if (mapped.marginHorizontal !== undefined) {
+        mapped.marginLeft = mapped.marginHorizontal;
+        mapped.marginRight = mapped.marginHorizontal;
+        delete mapped.marginHorizontal;
+      }
+      if (mapped.marginVertical !== undefined) {
+        mapped.marginTop = mapped.marginVertical;
+        mapped.marginBottom = mapped.marginVertical;
+        delete mapped.marginVertical;
+      }
+
+      // Transform array -> CSS transform string
+      if (Array.isArray(mapped.transform)) {
+        mapped.transform = mapped.transform
+          .map((t) => {
+            const key = Object.keys(t)[0];
+            const val = t[key];
+            if (key === 'scale' || key === 'scaleX' || key === 'scaleY') return `${key}(${val})`;
+            if (key === 'rotate' || key === 'rotateX' || key === 'rotateY') return `${key}(${val})`;
+            if (key === 'translateX' || key === 'translateY') {
+              return `${key}(${typeof val === 'number' ? val + 'px' : val})`;
+            }
+            return '';
+          })
+          .join(' ');
+        if (!mapped.transition) {
+          mapped.transition = 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease';
+        }
+      }
+
+      // Shadow approximation
+      if (mapped.shadowOpacity || mapped.elevation) {
+        const elev = mapped.elevation || 4;
+        mapped.boxShadow = `0 ${Math.ceil(elev / 2)}px ${elev * 2}px rgba(0,0,0,0.12)`;
+      }
+
+      return mapped;
+    }
+
+    function createReactNativeShim(onAlertTrigger) {
+      const View = ({ style, children, ...rest }) =>
+        React.createElement('div', { style: flattenStyle(style), ...rest }, children);
+
+      const SafeAreaView = ({ style, children, ...rest }) =>
+        React.createElement(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              flexDirection: 'column',
+              paddingTop: 12,
+              ...flattenStyle(style),
+            },
+            ...rest,
+          },
+          children
+        );
+
+      const Text = ({ style, children, numberOfLines, onPress, ...rest }) => {
+        const baseText = {
+          display: 'block',
+          margin: 0,
+          padding: 0,
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          ...(numberOfLines
+            ? {
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: numberOfLines === 1 ? 'nowrap' : 'normal',
+              }
+            : {}),
+        };
+        const merged = { ...baseText, ...flattenStyle(style) };
+        if (merged.display === 'flex' && !style?.display) {
+          merged.display = 'block';
+        }
+        return React.createElement(
+          'span',
+          {
+            style: merged,
+            onClick: onPress,
+            ...rest,
+          },
+          children
+        );
+      };
+
+      const TouchableOpacity = ({ style, children, onPress, disabled, activeOpacity = 0.7, ...rest }) => {
+        const [pressed, setPressed] = useState(false);
+        const merged = {
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          opacity: disabled ? 0.5 : pressed ? activeOpacity : 1,
+          transition: 'opacity 0.12s ease, transform 0.12s ease',
+          userSelect: 'none',
+          ...flattenStyle(style),
+        };
+        return React.createElement(
+          'div',
+          {
+            role: 'button',
+            tabIndex: 0,
+            style: merged,
+            onMouseDown: () => !disabled && setPressed(true),
+            onMouseUp: () => setPressed(false),
+            onMouseLeave: () => setPressed(false),
+            onClick: (e) => {
+              if (!disabled && onPress) onPress(e);
+            },
+            ...rest,
+          },
+          children
+        );
+      };
+
+      const Pressable = TouchableOpacity;
+      const TouchableHighlight = TouchableOpacity;
+      const TouchableWithoutFeedback = TouchableOpacity;
+
+      const Button = ({ title, onPress, color = '#4630eb', disabled }) =>
+        React.createElement(
+          TouchableOpacity,
+          {
+            onPress,
+            disabled,
+            style: {
+              backgroundColor: disabled ? '#94a3b8' : color,
+              paddingVertical: 10,
+              paddingHorizontal: 16,
+              borderRadius: 6,
+              alignItems: 'center',
+              justifyContent: 'center',
+            },
+          },
+          React.createElement(
+            Text,
+            { style: { color: '#ffffff', fontWeight: '600', fontSize: 14 } },
+            title
+          )
+        );
+
+      const ScrollView = ({ style, contentContainerStyle, children, horizontal, ...rest }) => {
+        const outer = {
+          display: 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          overflowY: horizontal ? 'hidden' : 'auto',
+          overflowX: horizontal ? 'auto' : 'hidden',
+          WebkitOverflowScrolling: 'touch',
+          ...flattenStyle(style),
+        };
+        const inner = {
+          display: 'flex',
+          flexDirection: horizontal ? 'row' : 'column',
+          flexGrow: 1,
+          ...flattenStyle(contentContainerStyle),
+        };
+        return React.createElement(
+          'div',
+          { style: outer, ...rest },
+          React.createElement('div', { style: inner }, children)
+        );
+      };
+
+      const TextInput = ({
+        style,
+        value,
+        defaultValue,
+        placeholder,
+        placeholderTextColor = '#94a3b8',
+        onChangeText,
+        onSubmitEditing,
+        secureTextEntry,
+        multiline,
+        editable = true,
+        ...rest
+      }) => {
+        const merged = {
+          outline: 'none',
+          fontFamily: 'inherit',
+          ...flattenStyle(style),
+        };
+        const Tag = multiline ? 'textarea' : 'input';
+        return React.createElement(Tag, {
+          type: secureTextEntry ? 'password' : 'text',
+          value,
+          defaultValue,
+          placeholder,
+          disabled: !editable,
+          style: merged,
+          onChange: (e) => onChangeText && onChangeText(e.target.value),
+          onKeyDown: (e) => {
+            if (e.key === 'Enter' && !multiline && onSubmitEditing) {
+              onSubmitEditing(e);
+            }
+          },
+          ...rest,
+        });
+      };
+
+      const Image = ({ source, style, resizeMode = 'cover', ...rest }) => {
+        const src =
+          typeof source === 'string'
+            ? source
+            : source?.uri ||
+              'data:image/svg+xml;utf8,' +
+                encodeURIComponent(
+                  '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="20" fill="#11151d"/><polygon points="48,22 74,70 22,70" fill="#ffffff"/></svg>'
+                );
+        const merged = {
+          objectFit: resizeMode,
+          ...flattenStyle(style),
+        };
+        return React.createElement('img', { src, style: merged, alt: '', ...rest });
+      };
+
+      const SectionList = ({
+        sections = [],
+        renderItem,
+        renderSectionHeader,
+        keyExtractor,
+        contentContainerStyle,
+        style,
+      }) =>
+        React.createElement(
+          ScrollView,
+          { style, contentContainerStyle },
+          sections.map((section, sIdx) =>
+            React.createElement(
+              React.Fragment,
+              { key: section.title || String(sIdx) },
+              renderSectionHeader ? renderSectionHeader({ section }) : null,
+              (section.data || []).map((item, idx) => {
+                const key = keyExtractor ? keyExtractor(item, idx) : item?.id ?? `${sIdx}-${idx}`;
+                return React.createElement(React.Fragment, { key }, renderItem({ item, index: idx, section }));
+              })
+            )
+          )
+        );
+
+      const FlatList = ({
+        data = [],
+        renderItem,
+        keyExtractor,
+        ListHeaderComponent,
+        ListFooterComponent,
+        ListEmptyComponent,
+        contentContainerStyle,
+        style,
+        horizontal,
+      }) => {
+        return React.createElement(
+          ScrollView,
+          { style, contentContainerStyle, horizontal },
+          ListHeaderComponent &&
+            (typeof ListHeaderComponent === 'function'
+              ? React.createElement(ListHeaderComponent)
+              : ListHeaderComponent),
+          data.length === 0 && ListEmptyComponent
+            ? typeof ListEmptyComponent === 'function'
+              ? React.createElement(ListEmptyComponent)
+              : ListEmptyComponent
+            : data.map((item, index) => {
+                const key = keyExtractor ? keyExtractor(item, index) : item?.id ?? String(index);
+                return React.createElement(
+                  React.Fragment,
+                  { key },
+                  renderItem({ item, index })
+                );
+              }),
+          ListFooterComponent &&
+            (typeof ListFooterComponent === 'function'
+              ? React.createElement(ListFooterComponent)
+              : ListFooterComponent)
+        );
+      };
+
+      const Switch = ({ value, onValueChange, trackColor, thumbColor, disabled }) => {
+        const activeBg = trackColor?.true || '#4630eb';
+        const inactiveBg = trackColor?.false || '#cbd5e1';
+        return React.createElement(
+          'div',
+          {
+            onClick: () => !disabled && onValueChange && onValueChange(!value),
+            style: {
+              width: 44,
+              height: 24,
+              borderRadius: 12,
+              backgroundColor: value ? activeBg : inactiveBg,
+              padding: 2,
+              cursor: disabled ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: value ? 'flex-end' : 'flex-start',
+              transition: 'background-color 0.2s ease',
+            },
+          },
+          React.createElement('div', {
+            style: {
+              width: 20,
+              height: 20,
+              borderRadius: 10,
+              backgroundColor: thumbColor || '#ffffff',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+            },
+          })
+        );
+      };
+
+      const ActivityIndicator = ({ size = 'small', color = '#4630eb', style }) => {
+        const px = size === 'large' ? 34 : typeof size === 'number' ? size : 20;
+        return React.createElement('div', {
+          className: 'rn-spinner',
+          style: {
+            width: px,
+            height: px,
+            borderRadius: '50%',
+            border: `3px solid rgba(148,163,184,0.25)`,
+            borderTopColor: color,
+            ...flattenStyle(style),
+          },
+        });
+      };
+
+      const StyleSheet = {
+        create: (stylesObj) => stylesObj,
+        flatten: flattenStyle,
+        hairlineWidth: 1,
+        absoluteFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+        absoluteFillObject: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+      };
+
+      const Alert = {
+        alert: (title, message, buttons) => {
+          if (onAlertTrigger) {
+            onAlertTrigger({ title, message, buttons });
+          }
+        },
+      };
+
+      const Platform = {
+        OS: 'ios',
+        Version: '18.0',
+        select: (spec) => spec.ios ?? spec.default,
+      };
+
+      const Dimensions = {
+        get: () => ({ width: 375, height: 812, scale: 3, fontScale: 1 }),
+      };
+
+      const useWindowDimensions = () => ({ width: 375, height: 812, scale: 3, fontScale: 1 });
+      const useColorScheme = () => 'light';
+
+      const KeyboardAvoidingView = ({ style, children, ...rest }) =>
+        React.createElement(View, { style, ...rest }, children);
+
+      const Modal = ({ visible, children, transparent }) => {
+        if (!visible) return null;
+        return React.createElement(
+          'div',
+          {
+            style: {
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: transparent ? 'rgba(0,0,0,0.45)' : '#ffffff',
+              display: 'flex',
+              flexDirection: 'column',
+              zIndex: 50,
+            },
+          },
+          children
+        );
+      };
+
+      const AnimatedValue = class {
+        constructor(val = 0) {
+          this._value = val;
+        }
+        setValue(val) {
+          this._value = val;
+        }
+        interpolate({ inputRange = [0, 1], outputRange = [0, 1] }) {
+          return outputRange[0];
+        }
+      };
+
+      const Animated = {
+        Value: AnimatedValue,
+        View,
+        Text,
+        Image,
+        ScrollView,
+        timing: (val, config) => ({
+          start: (cb) => {
+            if (val && config && config.toValue !== undefined) val.setValue(config.toValue);
+            if (cb) cb({ finished: true });
+          },
+        }),
+        spring: (val, config) => ({
+          start: (cb) => {
+            if (val && config && config.toValue !== undefined) val.setValue(config.toValue);
+            if (cb) cb({ finished: true });
+          },
+        }),
+        parallel: (anims) => ({
+          start: (cb) => {
+            anims.forEach((a) => a && a.start && a.start());
+            if (cb) cb({ finished: true });
+          },
+        }),
+        sequence: (anims) => ({
+          start: (cb) => {
+            anims.forEach((a) => a && a.start && a.start());
+            if (cb) cb({ finished: true });
+          },
+        }),
+      };
+
+      const Easing = {
+        linear: (t) => t,
+        ease: (t) => t,
+        quad: (t) => t * t,
+        cubic: (t) => t * t * t,
+        inOut: (fn) => fn,
+      };
+
+      const Linking = {
+        openURL: (url) => {
+          window.open(url, '_blank', 'noopener,noreferrer');
+          return Promise.resolve();
+        },
+        canOpenURL: () => Promise.resolve(true),
+      };
+
+      const Share = {
+        share: ({ message, title }) => {
+          if (onAlertTrigger) {
+            onAlertTrigger({ title: title || 'Share', message: message || '' });
+          }
+          return Promise.resolve({ action: 'sharedAction' });
+        },
+      };
+
+      const StatusBar = () => null;
+
+      return {
+        View,
+        Text,
+        StyleSheet,
+        TouchableOpacity,
+        TouchableHighlight,
+        TouchableWithoutFeedback,
+        Pressable,
+        Button,
+        ScrollView,
+        TextInput,
+        Image,
+        FlatList,
+        SectionList,
+        Switch,
+        SafeAreaView,
+        KeyboardAvoidingView,
+        Modal,
+        ActivityIndicator,
+        Alert,
+        Platform,
+        Dimensions,
+        useWindowDimensions,
+        useColorScheme,
+        Animated,
+        Easing,
+        Linking,
+        Share,
+        StatusBar,
+      };
+    }
+
+    // =========================================================================
+    // 2B. BUILT-IN EXPO / REACT NATIVE ECOSYSTEM MODULE REGISTRY & TRANSPILER
+    // =========================================================================
+    function createExpoEcosystemModules(rnShim, sdkVersion, appendLog) {
+      const IconComponent = ({ name = 'star', size = 20, color = '#4630eb', style }) =>
+        React.createElement(
+          'span',
+          {
+            title: name,
+            style: {
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: size,
+              height: size,
+              fontSize: Math.max(12, size * 0.78),
+              color,
+              lineHeight: 1,
+              ...flattenStyle(style),
+            },
+          },
+          name.includes('heart')
+            ? '♥'
+            : name.includes('check')
+            ? '✓'
+            : name.includes('close')
+            ? '✕'
+            : name.includes('add') || name.includes('plus')
+            ? '+'
+            : name.includes('search')
+            ? '🔍'
+            : name.includes('settings')
+            ? '⚙'
+            : name.includes('home')
+            ? '⌂'
+            : '★'
+        );
+
+      const vectorIconsProxy = new Proxy(
+        {
+          Ionicons: IconComponent,
+          MaterialIcons: IconComponent,
+          FontAwesome: IconComponent,
+          FontAwesome5: IconComponent,
+          Feather: IconComponent,
+          AntDesign: IconComponent,
+          Entypo: IconComponent,
+          MaterialCommunityIcons: IconComponent,
+          createIconSet: () => IconComponent,
+        },
+        {
+          get(target, prop) {
+            if (prop in target) return target[prop];
+            if (typeof prop === 'string' && /^[A-Z]/.test(prop)) return IconComponent;
+            return undefined;
+          },
+        }
+      );
+
+      const CardComponent = Object.assign(
+        ({ style, children, ...rest }) =>
+          React.createElement(
+            rnShim.View,
+            {
+              style: {
+                backgroundColor: '#ffffff',
+                borderRadius: 12,
+                shadowOpacity: 0.12,
+                elevation: 3,
+                ...flattenStyle(style),
+              },
+              ...rest,
+            },
+            children
+          ),
+        {
+          Content: ({ style, children }) =>
+            React.createElement(rnShim.View, { style: { padding: 16, ...flattenStyle(style) } }, children),
+          Title: ({ title, subtitle }) =>
+            React.createElement(
+              rnShim.View,
+              { style: { padding: 16 } },
+              title ? React.createElement(rnShim.Text, { style: { fontSize: 16, fontWeight: '700' } }, title) : null,
+              subtitle ? React.createElement(rnShim.Text, { style: { fontSize: 12, color: '#64748b' } }, subtitle) : null
+            ),
+          Cover: ({ source, style }) =>
+            React.createElement(rnShim.Image, { source, style: { height: 160, width: '100%', ...flattenStyle(style) } }),
+          Actions: ({ style, children }) =>
+            React.createElement(
+              rnShim.View,
+              { style: { flexDirection: 'row', padding: 8, gap: 8, ...flattenStyle(style) } },
+              children
+            ),
+        }
+      );
+
+      const LinearGradient = ({ colors = ['#4630eb', '#7c3aed'], start, end, style, children, ...rest }) => {
+        const angle = start && end && Math.abs(end.x - start.x) > Math.abs(end.y - start.y) ? '90deg' : '180deg';
+        return React.createElement(
+          rnShim.View,
+          {
+            style: {
+              backgroundImage: `linear-gradient(${angle}, ${colors.join(', ')})`,
+              ...flattenStyle(style),
+            },
+            ...rest,
+          },
+          children
+        );
+      };
+
+      const jsxRuntime = {
+        jsx: (type, props, key) => {
+          const { children, ...rest } = props || {};
+          if (key !== undefined) rest.key = key;
+          return React.createElement(type, rest, children);
+        },
+        jsxs: (type, props, key) => {
+          const { children, ...rest } = props || {};
+          if (key !== undefined) rest.key = key;
+          return React.createElement(type, rest, ...(Array.isArray(children) ? children : [children]));
+        },
+        jsxDEV: (type, props, key) => {
+          const { children, ...rest } = props || {};
+          if (key !== undefined) rest.key = key;
+          return React.createElement(type, rest, children);
+        },
+        Fragment: React.Fragment,
+      };
+
+      const lucideProxy = new Proxy(
+        {},
+        {
+          get(_, prop) {
+            if (prop === '__esModule') return true;
+            if (typeof prop === 'string' && /^[A-Z]/.test(prop)) {
+              return ({ size = 20, color = 'currentColor', style }) =>
+                React.createElement(IconComponent, { name: prop.toLowerCase(), size, color, style });
+            }
+            return undefined;
+          },
+        }
+      );
+
+      return {
+        react: { ...React, default: React },
+        'react/jsx-runtime': { ...jsxRuntime, default: jsxRuntime },
+        'react/jsx-dev-runtime': { ...jsxRuntime, default: jsxRuntime },
+        'react-dom': { ...ReactDOM, default: ReactDOM },
+        'react-dom/client': { ...ReactDOM, default: ReactDOM },
+        'react-native': { ...rnShim, default: rnShim },
+        'react-native-web': { ...rnShim, default: rnShim },
+        expo: {
+          registerRootComponent: (comp) => comp,
+        },
+        'expo-constants': {
+          default: {
+            expoVersion: sdkVersion,
+            statusBarHeight: 20,
+            manifest: { name: 'Snack App', sdkVersion },
+            expoConfig: { name: 'Snack App', sdkVersion },
+          },
+          expoVersion: sdkVersion,
+          statusBarHeight: 20,
+        },
+        'expo-status-bar': {
+          StatusBar: () => null,
+          setStatusBarStyle: () => {},
+        },
+        'expo-linear-gradient': {
+          LinearGradient,
+          default: { LinearGradient },
+        },
+        'expo-haptics': {
+          impactAsync: () => Promise.resolve(),
+          notificationAsync: () => Promise.resolve(),
+          selectionAsync: () => Promise.resolve(),
+          ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+          NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+        },
+        'expo-font': {
+          useFonts: () => [true, null],
+          loadAsync: () => Promise.resolve(),
+          isLoaded: () => true,
+        },
+        'expo-image': {
+          Image: rnShim.Image,
+        },
+        '@expo/vector-icons': vectorIconsProxy,
+        'react-native-paper': {
+          Card: CardComponent,
+          Button: ({ children, onPress, style }) =>
+            React.createElement(rnShim.Button, { title: typeof children === 'string' ? children : 'Button', onPress, style }),
+          Text: rnShim.Text,
+          Surface: CardComponent,
+          Provider: ({ children }) => React.createElement(React.Fragment, null, children),
+          PaperProvider: ({ children }) => React.createElement(React.Fragment, null, children),
+          useTheme: () => ({ colors: { primary: '#4630eb', background: '#ffffff', surface: '#ffffff' } }),
+        },
+        'react-native-safe-area-context': {
+          SafeAreaProvider: ({ children }) =>
+            React.createElement(rnShim.View, { style: { flex: 1, height: '100%' } }, children),
+          SafeAreaView: rnShim.SafeAreaView,
+          useSafeAreaInsets: () => ({ top: 12, bottom: 12, left: 0, right: 0 }),
+        },
+        'lucide-react-native': lucideProxy,
+      };
+    }
+
+    function createFallbackModuleProxy(moduleName, rnShim, appendLog) {
+      if (appendLog) {
+        appendLog('warn', [`Module "${moduleName}" shimmed with fallback view`], 'Bundler');
+      }
+      const FallbackComp = ({ children, ...props }) =>
+        React.createElement(rnShim.View, props, children);
+
+      return new Proxy(FallbackComp, {
+        get(target, prop) {
+          if (prop === '__esModule') return true;
+          if (prop === 'default') return FallbackComp;
+          if (typeof prop === 'string' && /^[A-Z]/.test(prop)) return FallbackComp;
+          return () => {};
+        },
+      });
+    }
+
+    function transpileSourceToCommonJS(sourceCode, filename) {
+      if (window.Babel && typeof window.Babel.transform === 'function') {
+        const result = window.Babel.transform(sourceCode, {
+          filename,
+          sourceType: 'module',
+          presets: [
+            ['env', { modules: 'commonjs' }],
+            ['react', { runtime: 'classic' }],
+            'typescript',
+          ],
+        });
+        return result.code;
+      }
+      throw new Error('Babel compiler is still initializing. Click Run in a moment.');
+    }
+
+    function resolveProjectFilePath(fromFile, requestPath, files) {
+      let baseDir = fromFile.includes('/') ? fromFile.slice(0, fromFile.lastIndexOf('/')) : '';
+      let raw = requestPath;
+
+      if (raw.startsWith('@/') || raw.startsWith('~/')) {
+        baseDir = '';
+        raw = raw.slice(2);
+      } else if (raw.startsWith('/')) {
+        baseDir = '';
+        raw = raw.slice(1);
+      }
+
+      const combined = baseDir ? `${baseDir}/${raw}` : raw;
+      const parts = combined.split('/');
+      const normalizedParts = [];
+      for (const part of parts) {
+        if (!part || part === '.') continue;
+        if (part === '..') {
+          normalizedParts.pop();
+        } else {
+          normalizedParts.push(part);
+        }
+      }
+      const normalized = normalizedParts.join('/');
+      const candidates = [
+        normalized,
+        `${normalized}.js`,
+        `${normalized}.jsx`,
+        `${normalized}.ts`,
+        `${normalized}.tsx`,
+        `${normalized}.json`,
+        `${normalized}/index.js`,
+        `${normalized}/index.jsx`,
+        `${normalized}/index.ts`,
+        `${normalized}/index.tsx`,
+      ];
+
+      for (const cand of candidates) {
+        if (Object.prototype.hasOwnProperty.call(files, cand)) {
+          return cand;
+        }
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 3. SYNTAX HIGHLIGHTER UTILITY
+    // =========================================================================
+    function highlightSyntax(code, filename) {
+      if (!code) return '';
+      const escaped = code
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      if (filename.endsWith('.json')) {
+        return escaped
+          .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?)/g, (match) => {
+            if (/:$/.test(match)) return `<span class="tok-attr">${match}</span>`;
+            return `<span class="tok-str">${match}</span>`;
+          })
+          .replace(/\b(true|false|null)\b/g, '<span class="tok-kw">$1</span>')
+          .replace(/\b(-?\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+      }
+
+      if (filename.endsWith('.md')) {
+        return escaped
+          .replace(/^(#{1,6}\s.*)$/gm, '<span class="tok-kw">$1</span>')
+          .replace(/(`[^`]+`)/g, '<span class="tok-str">$1</span>')
+          .replace(/(\*\*[^*]+\*\*)/g, '<span class="tok-comp">$1</span>');
+      }
+
+      // JS / JSX tokenizer using single-pass regex so spans don't collide
+      const tokenRegex =
+        /(\/\/.*$|\/\*[\s\S]*?\*\/)|(`(?:\\[\s\S]|[^\\`])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|\b(import|export|default|from|const|let|var|function|return|if|else|for|while|switch|case|break|new|typeof|async|await|true|false|null|undefined)\b|\b([A-Z][A-Za-z0-9_]*)\b|\b(\d+(?:\.\d+)?)\b/gm;
+
+      return escaped.replace(tokenRegex, (match, comment, str, kw, comp, num) => {
+        if (comment) return `<span class="tok-com">${comment}</span>`;
+        if (str) return `<span class="tok-str">${str}</span>`;
+        if (kw) return `<span class="tok-kw">${kw}</span>`;
+        if (comp) return `<span class="tok-comp">${comp}</span>`;
+        if (num) return `<span class="tok-num">${num}</span>`;
+        return match;
+      });
+    }
+
+    // =========================================================================
+    // 3B. REACT NATIVE & EXPO CODE PREDICTION ENGINE
+    // =========================================================================
+    const RN_SUGGESTION_CATALOG = [
+      // Components
+      { label: 'View', insert: 'View', kind: 'Component', detail: 'react-native', doc: 'Fundamental container supporting Flexbox layout, style, and touch handling.' },
+      { label: 'Text', insert: 'Text', kind: 'Component', detail: 'react-native', doc: 'Displays styled text, supports nesting and onPress.' },
+      { label: 'TouchableOpacity', insert: 'TouchableOpacity', kind: 'Component', detail: 'react-native', doc: 'Wrapper that dims opacity when pressed.' },
+      { label: 'Pressable', insert: 'Pressable', kind: 'Component', detail: 'react-native', doc: 'Core wrapper for detecting various stages of press interactions.' },
+      { label: 'ScrollView', insert: 'ScrollView', kind: 'Component', detail: 'react-native', doc: 'Generic scrolling container that hosts multiple components.' },
+      { label: 'FlatList', insert: 'FlatList', kind: 'Component', detail: 'react-native', doc: 'Performant interface for rendering basic, flat lists.' },
+      { label: 'SectionList', insert: 'SectionList', kind: 'Component', detail: 'react-native', doc: 'Performant interface for rendering sectioned lists.' },
+      { label: 'TextInput', insert: 'TextInput', kind: 'Component', detail: 'react-native', doc: 'Foundational component for inputting text via keyboard.' },
+      { label: 'Image', insert: 'Image', kind: 'Component', detail: 'react-native', doc: 'Displays network or local static images.' },
+      { label: 'SafeAreaView', insert: 'SafeAreaView', kind: 'Component', detail: 'react-native', doc: 'Renders content within safe area boundaries of a device.' },
+      { label: 'Switch', insert: 'Switch', kind: 'Component', detail: 'react-native', doc: 'Renders a boolean toggle switch input.' },
+      { label: 'ActivityIndicator', insert: 'ActivityIndicator', kind: 'Component', detail: 'react-native', doc: 'Displays a circular loading spinner.' },
+      { label: 'Modal', insert: 'Modal', kind: 'Component', detail: 'react-native', doc: 'Presents content above an enclosing view.' },
+      { label: 'Button', insert: 'Button', kind: 'Component', detail: 'react-native', doc: 'Basic button component with title and onPress props.' },
+      { label: 'KeyboardAvoidingView', insert: 'KeyboardAvoidingView', kind: 'Component', detail: 'react-native', doc: 'Automatically adjusts height/position when keyboard appears.' },
+      { label: 'LinearGradient', insert: 'LinearGradient', kind: 'Component', detail: 'expo-linear-gradient', doc: 'Renders a smooth multi-stop color gradient view.' },
+      { label: 'Ionicons', insert: 'Ionicons', kind: 'Component', detail: '@expo/vector-icons', doc: 'Expo vector icon set component (name, size, color).' },
+      { label: 'Card', insert: 'Card', kind: 'Component', detail: 'react-native-paper', doc: 'Material Design elevated card container.' },
+
+      // Hooks
+      { label: 'useState', insert: 'useState($0)', kind: 'Hook', detail: '<T>(initial: T)', doc: 'Returns a stateful value and a function to update it.' },
+      { label: 'useEffect', insert: 'useEffect(() => {\n  $0\n}, [])', kind: 'Hook', detail: '(effect, deps?)', doc: 'Performs side effects in function components.' },
+      { label: 'useMemo', insert: 'useMemo(() => $0, [])', kind: 'Hook', detail: '(factory, deps)', doc: 'Memoizes an expensive computed value between renders.' },
+      { label: 'useCallback', insert: 'useCallback(($0) => {\n  \n}, [])', kind: 'Hook', detail: '(fn, deps)', doc: 'Returns a memoized callback reference.' },
+      { label: 'useRef', insert: 'useRef($0)', kind: 'Hook', detail: '<T>(initial: T)', doc: 'Returns a mutable ref object persisted across renders.' },
+      { label: 'useWindowDimensions', insert: 'useWindowDimensions()', kind: 'Hook', detail: 'react-native', doc: 'Automatically updates width and height on screen resize.' },
+      { label: 'useColorScheme', insert: 'useColorScheme()', kind: 'Hook', detail: 'react-native', doc: 'Returns current system color scheme (light | dark).' },
+
+      // APIs
+      { label: 'StyleSheet.create', insert: 'StyleSheet.create({\n  container: {\n    flex: 1,\n    $0\n  },\n})', kind: 'API', detail: '(styles) => Styles', doc: 'Creates a validated StyleSheet object reference.' },
+      { label: 'Alert.alert', insert: "Alert.alert('$0', '')", kind: 'API', detail: '(title, message?, buttons?)', doc: 'Launches a native alert dialog with title and message.' },
+      { label: 'Platform.OS', insert: 'Platform.OS', kind: 'API', detail: "'ios' | 'android' | 'web'", doc: 'Identifies the currently running platform OS.' },
+      { label: 'Platform.select', insert: "Platform.select({ ios: $0, android: , default: })", kind: 'API', detail: '(specifics)', doc: 'Selects platform-specific values cleanly.' },
+      { label: 'Dimensions.get', insert: "Dimensions.get('window')", kind: 'API', detail: "('window' | 'screen')", doc: 'Retrieves current viewport width and height.' },
+      { label: 'Animated.Value', insert: 'new Animated.Value($0)', kind: 'API', detail: '(value: number)', doc: 'Standard value class for driving declarative animations.' },
+      { label: 'Animated.timing', insert: 'Animated.timing($0, { toValue: 1, duration: 250, useNativeDriver: true }).start()', kind: 'API', detail: '(value, config)', doc: 'Animates a value along a timed easing curve.' },
+      { label: 'Linking.openURL', insert: "Linking.openURL('$0')", kind: 'API', detail: '(url: string)', doc: 'Opens an external URL in the system browser.' },
+      { label: 'console.log', insert: 'console.log($0)', kind: 'API', detail: '(...data: any[])', doc: 'Logs output to the Expo Snack console panel.' },
+
+      // Snippets
+      { label: 'rncomp', insert: "import React from 'react';\nimport { View, Text, StyleSheet } from 'react-native';\n\nexport default function $0() {\n  return (\n    <View style={styles.container}>\n      <Text>Hello Expo</Text>\n    </View>\n  );\n}\n\nconst styles = StyleSheet.create({\n  container: {\n    flex: 1,\n    alignItems: 'center',\n    justifyContent: 'center',\n  },\n});", kind: 'Snippet', detail: 'RN Component Boilerplate', doc: 'Creates a complete React Native functional component with StyleSheet.' },
+      { label: 'rnstyle', insert: 'const styles = StyleSheet.create({\n  container: {\n    flex: 1,\n    $0\n  },\n});', kind: 'Snippet', detail: 'StyleSheet Block', doc: 'Generates a StyleSheet.create block.' },
+      { label: 'rnflat', insert: '<FlatList\n  data={$0}\n  keyExtractor={(item) => item.id}\n  renderItem={({ item }) => (\n    <View>\n      <Text>{item.title}</Text>\n    </View>\n  )}\n/>', kind: 'Snippet', detail: 'FlatList Template', doc: 'Inserts a pre-configured FlatList with keyExtractor and renderItem.' },
+    ];
+
+    const RN_JSX_PROPS = [
+      { label: 'style', insert: 'style={styles.$0}', kind: 'Prop', detail: 'ViewStyle | TextStyle', doc: 'Applies StyleSheet or inline style rules.' },
+      { label: 'onPress', insert: 'onPress={() => $0}', kind: 'Prop', detail: '(event) => void', doc: 'Handler called when the touchable element is pressed.' },
+      { label: 'onChangeText', insert: 'onChangeText={$0}', kind: 'Prop', detail: '(text: string) => void', doc: 'Callback invoked when TextInput text changes.' },
+      { label: 'value', insert: 'value={$0}', kind: 'Prop', detail: 'string | boolean', doc: 'Controlled value for TextInput or Switch.' },
+      { label: 'onValueChange', insert: 'onValueChange={$0}', kind: 'Prop', detail: '(val: boolean) => void', doc: 'Invoked when Switch toggle state changes.' },
+      { label: 'placeholder', insert: 'placeholder="$0"', kind: 'Prop', detail: 'string', doc: 'Placeholder hint text when TextInput is empty.' },
+      { label: 'placeholderTextColor', insert: 'placeholderTextColor="#94a3b8"', kind: 'Prop', detail: 'ColorValue', doc: 'Text color of the placeholder string.' },
+      { label: 'data', insert: 'data={$0}', kind: 'Prop', detail: 'Array<ItemT>', doc: 'Array of items to render in FlatList.' },
+      { label: 'renderItem', insert: 'renderItem={({ item }) => $0}', kind: 'Prop', detail: '({ item, index }) => ReactNode', doc: 'Renders an individual item from data.' },
+      { label: 'keyExtractor', insert: 'keyExtractor={(item) => item.id}', kind: 'Prop', detail: '(item, index) => string', doc: 'Extracts a unique key string for each list item.' },
+      { label: 'contentContainerStyle', insert: 'contentContainerStyle={styles.$0}', kind: 'Prop', detail: 'ViewStyle', doc: 'Styles applied to the inner ScrollView/FlatList wrapper.' },
+      { label: 'horizontal', insert: 'horizontal', kind: 'Prop', detail: 'boolean', doc: 'Arranges ScrollView or FlatList children horizontally.' },
+      { label: 'activeOpacity', insert: 'activeOpacity={0.75}', kind: 'Prop', detail: 'number (0..1)', doc: 'Opacity of TouchableOpacity when pressed.' },
+      { label: 'numberOfLines', insert: 'numberOfLines={1}', kind: 'Prop', detail: 'number', doc: 'Truncates Text with ellipsis after specified lines.' },
+      { label: 'source', insert: "source={{ uri: '$0' }}", kind: 'Prop', detail: 'ImageSourcePropType', doc: 'Image URI or required static asset.' },
+      { label: 'resizeMode', insert: 'resizeMode="cover"', kind: 'Prop', detail: "'cover' | 'contain' | 'stretch'", doc: 'Determines how to resize image when frame differs.' },
+      { label: 'colors', insert: "colors={['#4630eb', '#7c3aed']}", kind: 'Prop', detail: 'string[]', doc: 'Array of color stops for LinearGradient.' },
+      { label: 'size', insert: 'size={24}', kind: 'Prop', detail: "number | 'small' | 'large'", doc: 'Size of icon or ActivityIndicator.' },
+      { label: 'color', insert: 'color="#4630eb"', kind: 'Prop', detail: 'ColorValue', doc: 'Color of icon, Button, or ActivityIndicator.' },
+      { label: 'name', insert: 'name="$0"', kind: 'Prop', detail: 'string', doc: 'Icon glyph name for @expo/vector-icons.' },
+    ];
+
+    const RN_STYLE_PROPS = [
+      { label: 'flex', insert: 'flex: 1,', kind: 'Style', detail: 'number', doc: 'Defines how item grows/shrinks to fill available space.' },
+      { label: 'flexDirection', insert: "flexDirection: 'row',", kind: 'Style', detail: "'row' | 'column'", doc: 'Controls main axis direction of children (default: column).' },
+      { label: 'justifyContent', insert: "justifyContent: 'center',", kind: 'Style', detail: "'center' | 'space-between' | 'flex-start' | 'flex-end'", doc: 'Aligns children along the main axis.' },
+      { label: 'alignItems', insert: "alignItems: 'center',", kind: 'Style', detail: "'center' | 'stretch' | 'flex-start' | 'flex-end'", doc: 'Aligns children along the cross axis.' },
+      { label: 'alignSelf', insert: "alignSelf: 'center',", kind: 'Style', detail: "'auto' | 'center' | 'flex-start' | 'flex-end'", doc: 'Overrides parent alignItems for this item.' },
+      { label: 'gap', insert: 'gap: 12,', kind: 'Style', detail: 'number', doc: 'Sets spacing gap between flex children.' },
+      { label: 'backgroundColor', insert: "backgroundColor: '#ffffff',", kind: 'Style', detail: 'ColorValue', doc: 'Background fill color of the view.' },
+      { label: 'padding', insert: 'padding: 16,', kind: 'Style', detail: 'number', doc: 'Inner spacing on all four sides.' },
+      { label: 'paddingHorizontal', insert: 'paddingHorizontal: 16,', kind: 'Style', detail: 'number', doc: 'Inner spacing on left and right.' },
+      { label: 'paddingVertical', insert: 'paddingVertical: 12,', kind: 'Style', detail: 'number', doc: 'Inner spacing on top and bottom.' },
+      { label: 'margin', insert: 'margin: 12,', kind: 'Style', detail: 'number', doc: 'Outer spacing on all four sides.' },
+      { label: 'marginTop', insert: 'marginTop: 12,', kind: 'Style', detail: 'number', doc: 'Outer spacing above element.' },
+      { label: 'marginBottom', insert: 'marginBottom: 12,', kind: 'Style', detail: 'number', doc: 'Outer spacing below element.' },
+      { label: 'borderRadius', insert: 'borderRadius: 12,', kind: 'Style', detail: 'number', doc: 'Rounds the corners of the view.' },
+      { label: 'borderWidth', insert: 'borderWidth: 1,', kind: 'Style', detail: 'number', doc: 'Width of the element border.' },
+      { label: 'borderColor', insert: "borderColor: '#e2e8f0',", kind: 'Style', detail: 'ColorValue', doc: 'Color of the element border.' },
+      { label: 'fontSize', insert: 'fontSize: 16,', kind: 'Style', detail: 'number', doc: 'Font size in density-independent pixels.' },
+      { label: 'fontWeight', insert: "fontWeight: '700',", kind: 'Style', detail: "'normal' | 'bold' | '600' | '700'", doc: 'Glyph weight thickness for Text.' },
+      { label: 'color', insert: "color: '#0f172a',", kind: 'Style', detail: 'ColorValue', doc: 'Foreground text color.' },
+      { label: 'textAlign', insert: "textAlign: 'center',", kind: 'Style', detail: "'left' | 'center' | 'right'", doc: 'Horizontal text alignment.' },
+      { label: 'lineHeight', insert: 'lineHeight: 22,', kind: 'Style', detail: 'number', doc: 'Vertical height of each line of text.' },
+      { label: 'width', insert: "width: '100%',", kind: 'Style', detail: 'number | string', doc: 'Width of the component.' },
+      { label: 'height', insert: 'height: 48,', kind: 'Style', detail: 'number | string', doc: 'Height of the component.' },
+      { label: 'position', insert: "position: 'absolute',", kind: 'Style', detail: "'relative' | 'absolute'", doc: 'Layout positioning mode.' },
+      { label: 'elevation', insert: 'elevation: 4,', kind: 'Style', detail: 'number', doc: 'Drop shadow elevation depth.' },
+    ];
+
+    const STYLE_VALUE_MAP = {
+      flexDirection: ["'row'", "'column'", "'row-reverse'", "'column-reverse'"],
+      justifyContent: ["'center'", "'space-between'", "'space-around'", "'flex-start'", "'flex-end'"],
+      alignItems: ["'center'", "'stretch'", "'flex-start'", "'flex-end'", "'baseline'"],
+      alignSelf: ["'center'", "'flex-start'", "'flex-end'", "'stretch'"],
+      fontWeight: ["'700'", "'600'", "'500'", "'800'", "'bold'", "'normal'"],
+      textAlign: ["'center'", "'left'", "'right'"],
+      position: ["'absolute'", "'relative'"],
+      overflow: ["'hidden'", "'visible'", "'scroll'"],
+      backgroundColor: ["'#ffffff'", "'#0f172a'", "'#4630eb'", "'#f8fafc'", "'transparent'"],
+      color: ["'#0f172a'", "'#ffffff'", "'#64748b'", "'#4630eb'"],
+    };
+
+    function extractLocalSymbols(code) {
+      const symbols = [];
+      const seen = new Set();
+
+      // Match const/let/var/function declarations
+      const declRegex = /\b(?:const|let|var|function)\s+([A-Za-z_$][A-Za-z0-9_$]*)/g;
+      let m;
+      while ((m = declRegex.exec(code)) !== null) {
+        const name = m[1];
+        if (!seen.has(name) && name !== 'styles') {
+          seen.add(name);
+          symbols.push({
+            label: name,
+            insert: name,
+            kind: 'Symbol',
+            detail: 'Local identifier',
+            doc: `Identifier "${name}" declared in the current file.`,
+          });
+        }
+      }
+
+      // Match useState destructured setters: const [foo, setFoo] = useState
+      const stateRegex = /\[\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*,\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\]\s*=\s*useState/g;
+      while ((m = stateRegex.exec(code)) !== null) {
+        [m[1], m[2]].forEach((name) => {
+          if (!seen.has(name)) {
+            seen.add(name);
+            symbols.push({
+              label: name,
+              insert: name,
+              kind: 'Symbol',
+              detail: 'State hook variable',
+              doc: `State variable/setter "${name}" from useState().`,
+            });
+          }
+        });
+      }
+
+      // Match StyleSheet keys
+      const styleBlockMatch = code.match(/StyleSheet\.create\s*\(\s*\{([\s\S]*)\}\s*\)/);
+      if (styleBlockMatch) {
+        const keyRegex = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*:\s*\{/gm;
+        let km;
+        while ((km = keyRegex.exec(styleBlockMatch[1])) !== null) {
+          const styleKey = km[1];
+          const fullLabel = `styles.${styleKey}`;
+          if (!seen.has(fullLabel)) {
+            seen.add(fullLabel);
+            symbols.push({
+              label: fullLabel,
+              insert: fullLabel,
+              kind: 'Style',
+              detail: 'StyleSheet key',
+              doc: `Style definition "${styleKey}" from StyleSheet.create().`,
+            });
+          }
+        }
+      }
+
+      return symbols;
+    }
+
+    function computeCodePredictions({ code, cursorPos, activeFile, files, dependencies, forceTrigger = false }) {
+      if (!code || activeFile.endsWith('.json') || activeFile.endsWith('.md')) {
+        return { items: [], replaceStart: cursorPos, replaceEnd: cursorPos, ghostSuffix: '' };
+      }
+
+      const textBefore = code.slice(0, cursorPos);
+      const textAfter = code.slice(cursorPos);
+      const lineStart = textBefore.lastIndexOf('\n') + 1;
+      const linePrefix = textBefore.slice(lineStart);
+      const lineEndIdx = textAfter.indexOf('\n');
+      const lineSuffix = lineEndIdx === -1 ? textAfter : textAfter.slice(0, lineEndIdx);
+
+      // Only show inline ghost text when cursor is at end of line or before closing delimiter
+      const canShowGhost = /^[\s)}\];,'"]*$/.test(lineSuffix);
+
+      // 1. IMPORT PATH CONTEXT: import ... from '...' or require('...')
+      const importMatch = linePrefix.match(/(?:from\s+|require\s*\(\s*|import\s+)['"]([^'"]*)$/);
+      if (importMatch) {
+        const typedPath = importMatch[1];
+        const replaceStart = cursorPos - typedPath.length;
+        const candidates = [];
+
+        // Project files
+        Object.keys(files).forEach((fp) => {
+          if (fp === activeFile || fp === 'package.json' || fp.endsWith('.md')) return;
+          const noExt = fp.replace(/\.(js|jsx|ts|tsx)$/, '');
+          const relPath = noExt.startsWith('.') ? noExt : `./${noExt}`;
+          candidates.push({
+            label: relPath,
+            insert: relPath,
+            kind: 'Import',
+            detail: fp,
+            doc: `Local project module (${fp})`,
+          });
+        });
+
+        // Built-in & package.json modules
+        const pkgSet = new Set([
+          'react',
+          'react-native',
+          'expo-constants',
+          'expo-status-bar',
+          'expo-linear-gradient',
+          'expo-haptics',
+          'expo-font',
+          'expo-image',
+          'expo-router',
+          '@expo/vector-icons',
+          'react-native-paper',
+          'react-native-safe-area-context',
+          'react-native-gesture-handler',
+          'react-native-reanimated',
+          '@react-navigation/native',
+          '@react-navigation/stack',
+          '@react-navigation/bottom-tabs',
+          'lucide-react-native',
+          'axios',
+          'lodash',
+          'dayjs',
+          'zustand',
+          ...Object.keys(dependencies || {}),
+        ]);
+
+        pkgSet.forEach((pkg) => {
+          candidates.push({
+            label: pkg,
+            insert: pkg,
+            kind: 'Import',
+            detail: dependencies?.[pkg] ? `pkg (${dependencies[pkg]})` : 'Expo / RN SDK',
+            doc: `Import module "${pkg}"`,
+          });
+        });
+
+        const filtered = candidates
+          .filter((c) => c.label.toLowerCase().includes(typedPath.toLowerCase()))
+          .sort((a, b) => {
+            const aStarts = a.label.toLowerCase().startsWith(typedPath.toLowerCase()) ? 0 : 1;
+            const bStarts = b.label.toLowerCase().startsWith(typedPath.toLowerCase()) ? 0 : 1;
+            return aStarts - bStarts || a.label.localeCompare(b.label);
+          })
+          .slice(0, 12);
+
+        const top = filtered[0];
+        const ghostSuffix =
+          canShowGhost && top && top.insert.startsWith(typedPath) && top.insert.length > typedPath.length
+            ? top.insert.slice(typedPath.length)
+            : '';
+
+        return { items: filtered, replaceStart, replaceEnd: cursorPos, ghostSuffix };
+      }
+
+      // 2. JSX OPENING TAG CONTEXT: <Vi...
+      const jsxTagMatch = linePrefix.match(/<([A-Za-z][A-Za-z0-9]*)$/);
+      if (jsxTagMatch) {
+        const prefix = jsxTagMatch[1];
+        const replaceStart = cursorPos - prefix.length;
+        const localComps = extractLocalSymbols(code).filter((s) => /^[A-Z]/.test(s.label));
+        const allComps = [
+          ...localComps,
+          ...RN_SUGGESTION_CATALOG.filter((item) => item.kind === 'Component'),
+        ];
+
+        const filtered = allComps
+          .filter((c) => c.label.toLowerCase().startsWith(prefix.toLowerCase()))
+          .slice(0, 10);
+
+        const top = filtered[0];
+        const ghostSuffix =
+          canShowGhost && top && top.label.startsWith(prefix) && top.label.length > prefix.length
+            ? top.label.slice(prefix.length)
+            : '';
+
+        return { items: filtered, replaceStart, replaceEnd: cursorPos, ghostSuffix };
+      }
+
+      // 3. STYLE VALUE CONTEXT: flexDirection: '...
+      const styleValMatch = linePrefix.match(/([a-zA-Z]+)\s*:\s*(['"]?[a-zA-Z0-9#-]*)$/);
+      if (styleValMatch && STYLE_VALUE_MAP[styleValMatch[1]]) {
+        const propName = styleValMatch[1];
+        const typedVal = styleValMatch[2];
+        if (typedVal.length > 0 || forceTrigger) {
+          const replaceStart = cursorPos - typedVal.length;
+          const values = STYLE_VALUE_MAP[propName]
+            .filter((v) => v.toLowerCase().includes(typedVal.toLowerCase()))
+            .map((v) => ({
+              label: v,
+              insert: `${v},`,
+              kind: 'Style',
+              detail: `${propName} value`,
+              doc: `Preset value ${v} for ${propName}`,
+            }));
+
+          const top = values[0];
+          const ghostSuffix =
+            canShowGhost && top && top.label.startsWith(typedVal) && top.label.length > typedVal.length
+              ? top.label.slice(typedVal.length)
+              : '';
+
+          return { items: values, replaceStart, replaceEnd: cursorPos, ghostSuffix };
+        }
+      }
+
+      // 4. STYLES MEMBER ACCESS: styles.con...
+      const stylesDotMatch = linePrefix.match(/\bstyles\.([A-Za-z0-9_$]*)$/);
+      if (stylesDotMatch) {
+        const prefix = stylesDotMatch[1];
+        const replaceStart = cursorPos - (`styles.${prefix}`).length;
+        const styleSymbols = extractLocalSymbols(code).filter((s) => s.label.startsWith('styles.'));
+        const filtered = styleSymbols
+          .filter((s) => s.label.toLowerCase().startsWith(`styles.${prefix}`.toLowerCase()))
+          .slice(0, 10);
+
+        const top = filtered[0];
+        const fullTyped = `styles.${prefix}`;
+        const ghostSuffix =
+          canShowGhost && top && top.label.startsWith(fullTyped) && top.label.length > fullTyped.length
+            ? top.label.slice(fullTyped.length)
+            : '';
+
+        return { items: filtered, replaceStart, replaceEnd: cursorPos, ghostSuffix };
+      }
+
+      // 5. GENERAL IDENTIFIER / PROP / STYLE KEY CONTEXT
+      const wordMatch = linePrefix.match(/([A-Za-z_$][A-Za-z0-9_$.]*)$/);
+      if (!wordMatch && !forceTrigger) {
+        return { items: [], replaceStart: cursorPos, replaceEnd: cursorPos, ghostSuffix: '' };
+      }
+
+      const token = wordMatch ? wordMatch[1] : '';
+      if (token.length < 1 && !forceTrigger) {
+        return { items: [], replaceStart: cursorPos, replaceEnd: cursorPos, ghostSuffix: '' };
+      }
+
+      const replaceStart = cursorPos - token.length;
+
+      // Determine contextual priority (inside JSX tag vs inside StyleSheet/object vs general JS)
+      const lastOpenTag = textBefore.lastIndexOf('<');
+      const lastCloseTag = textBefore.lastIndexOf('>');
+      const inJsxTagAttrs = lastOpenTag > lastCloseTag && !linePrefix.trimStart().startsWith('</');
+
+      const inStyleContext =
+        /StyleSheet\.create\s*\(/.test(textBefore) &&
+        (textBefore.match(/\{/g) || []).length > (textBefore.match(/\}/g) || []).length &&
+        !inJsxTagAttrs;
+
+      const localSymbols = extractLocalSymbols(code);
+
+      let pool = [];
+      if (inJsxTagAttrs) {
+        pool = [...RN_JSX_PROPS, ...localSymbols, ...RN_SUGGESTION_CATALOG];
+      } else if (inStyleContext) {
+        pool = [...RN_STYLE_PROPS, ...localSymbols, ...RN_SUGGESTION_CATALOG];
+      } else {
+        pool = [...localSymbols, ...RN_SUGGESTION_CATALOG, ...RN_JSX_PROPS, ...RN_STYLE_PROPS];
+      }
+
+      // Deduplicate by label
+      const uniqueMap = new Map();
+      pool.forEach((item) => {
+        if (!uniqueMap.has(item.label)) {
+          uniqueMap.set(item.label, item);
+        }
+      });
+
+      const lowerTok = token.toLowerCase();
+      const matched = Array.from(uniqueMap.values())
+        .filter((item) => {
+          if (!token) return true;
+          if (item.label === token) return false;
+          return item.label.toLowerCase().includes(lowerTok);
+        })
+        .sort((a, b) => {
+          const aStarts = a.label.toLowerCase().startsWith(lowerTok) ? 0 : 1;
+          const bStarts = b.label.toLowerCase().startsWith(lowerTok) ? 0 : 1;
+          if (aStarts !== bStarts) return aStarts - bStarts;
+          return a.label.length - b.label.length;
+        })
+        .slice(0, 12);
+
+      const top = matched[0];
+      const cleanTopInsert = top ? top.insert.replace(/\$0/g, '').split('\n')[0] : '';
+      const ghostSuffix =
+        canShowGhost &&
+        token.length >= 1 &&
+        top &&
+        cleanTopInsert.startsWith(token) &&
+        cleanTopInsert.length > token.length
+          ? cleanTopInsert.slice(token.length)
+          : '';
+
+      return { items: matched, replaceStart, replaceEnd: cursorPos, ghostSuffix };
+    }
+
+    // =========================================================================
+    // 4. ERROR BOUNDARY FOR LIVE RENDERED APP
+    // =========================================================================
+    class PreviewErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false, error: null };
+      }
+      static getDerivedStateFromError(error) {
+        return { hasError: true, error };
+      }
+      componentDidCatch(error) {
+        if (this.props.onRuntimeError) {
+          this.props.onRuntimeError(error);
+        }
+      }
+      componentDidUpdate(prevProps) {
+        if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+          this.setState({ hasError: false, error: null });
+        }
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div className="p-5 bg-red-950/95 text-red-100 h-full overflow-auto font-mono-code text-xs">
+              <div className="bg-red-600 text-white font-bold px-3 py-1.5 rounded mb-3 inline-block">
+                Render Error
+              </div>
+              <div className="font-semibold text-sm text-red-200 mb-2">
+                {this.state.error?.message || 'Unknown runtime error'}
+              </div>
+              <pre className="text-[11px] text-red-300/80 whitespace-pre-wrap leading-relaxed">
+                {this.state.error?.stack}
+              </pre>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    // =========================================================================
+    // 5. DETERMINISTIC SVG QR CODE GENERATOR (FOR EXPO GO PREVIEW)
+    // =========================================================================
+    function ExpoQRCode({ seed = 'exp://u.expo.dev/snack-demo' }) {
+      const size = 21;
+      const cells = useMemo(() => {
+        let hash = 0;
+        for (let i = 0; i < seed.length; i++) {
+          hash = (hash << 5) - hash + seed.charCodeAt(i);
+          hash |= 0;
+        }
+        const grid = Array.from({ length: size }, () => Array(size).fill(false));
+        const drawFinder = (r0, c0) => {
+          for (let r = 0; r < 7; r++) {
+            for (let c = 0; c < 7; c++) {
+              const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
+              const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              grid[r0 + r][c0 + c] = isBorder || isCenter;
+            }
+          }
+        };
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const inFinder =
+              (r < 8 && c < 8) ||
+              (r < 8 && c >= size - 8) ||
+              (r >= size - 8 && c < 8);
+            if (!inFinder) {
+              const v = Math.abs(Math.sin(hash + r * 31 + c * 17));
+              grid[r][c] = v > 0.48;
+            }
+          }
+        }
+        return grid;
+      }, [seed]);
+
+      return (
+        <div className="p-3.5 bg-white rounded-2xl shadow-lg inline-block relative">
+          <svg width="176" height="176" viewBox={`0 0 ${size} ${size}`}>
+            {cells.map((row, r) =>
+              row.map((filled, c) =>
+                filled ? (
+                  <rect
+                    key={`${r}-${c}`}
+                    x={c}
+                    y={r}
+                    width="0.92"
+                    height="0.92"
+                    rx="0.18"
+                    fill="#0b0e14"
+                  />
+                ) : null
+              )
+            )}
+          </svg>
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="w-9 h-9 rounded-lg bg-[#0b0e14] border-2 border-white flex items-center justify-center shadow">
+              <span className="text-white font-bold text-sm">▲</span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 6. MAIN EXPO SNACK PLAYGROUND APPLICATION
+    // =========================================================================
+    function App() {
+      // Theme & Project Metadata
+      const [theme, setTheme] = useState('dark');
+      const [projectTitle, setProjectTitle] = useState('Vibrant Mobile App');
+      const [isEditingTitle, setIsEditingTitle] = useState(false);
+      const [sdkVersion, setSdkVersion] = useState('52.0.0');
+      const [selectedTemplateKey, setSelectedTemplateKey] = useState('starter');
+
+      // File System State
+      const [files, setFiles] = useState(() => ({ ...TEMPLATES.starter.files }));
+      const [openTabs, setOpenTabs] = useState(['App.js', 'components/AssetExample.js']);
+      const [activeFile, setActiveFile] = useState('App.js');
+      const [isAddingFile, setIsAddingFile] = useState(false);
+      const [newFileName, setNewFileName] = useState('');
+
+      // Dependencies State
+      const [newPackageInput, setNewPackageInput] = useState('');
+      const [packageToast, setPackageToast] = useState('');
+
+      // Console & Execution State
+      const [logs, setLogs] = useState([
+        {
+          id: 'init-1',
+          level: 'info',
+          timestamp: new Date().toLocaleTimeString([], { hour12: false }),
+          source: 'Expo Runtime',
+          text: 'Bundler ready. Connected to virtual device simulator.',
+        },
+      ]);
+      const [isConsoleOpen, setIsConsoleOpen] = useState(true);
+      const [compiledComponent, setCompiledComponent] = useState(null);
+      const [compileError, setCompileError] = useState(null);
+      const [runNonce, setRunNonce] = useState(0);
+
+      // Code Prediction / Autocomplete State
+      const [predictionEnabled, setPredictionEnabled] = useState(true);
+      const [cursorPos, setCursorPos] = useState(0);
+      const [predictionState, setPredictionState] = useState({
+        open: false,
+        items: [],
+        selectedIndex: 0,
+        replaceStart: 0,
+        replaceEnd: 0,
+        ghostSuffix: '',
+        coords: { top: 44, left: 64 },
+      });
+
+      // Device Preview State
+      const [platform, setPlatform] = useState('ios'); // 'ios' | 'android' | 'web' | 'device'
+      const [orientation, setOrientation] = useState('portrait'); // 'portrait' | 'landscape'
+      const [deviceZoom, setDeviceZoom] = useState(1);
+      const [nativeAlert, setNativeAlert] = useState(null);
+      const [statusTime, setStatusTime] = useState(() =>
+        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+      );
+
+      // Refs for Editor Scroll Sync
+      const textareaRef = useRef(null);
+      const highlightRef = useRef(null);
+      const ghostRef = useRef(null);
+      const lineNumbersRef = useRef(null);
+      const popupListRef = useRef(null);
+
+      // Sync theme class on <html>
+      useEffect(() => {
+        const root = document.documentElement;
+        if (theme === 'dark') {
+          root.classList.add('dark');
+          root.classList.remove('light');
+        } else {
+          root.classList.remove('dark');
+          root.classList.add('light');
+        }
+      }, [theme]);
+
+      // Refresh Lucide icons
+      useEffect(() => {
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      });
+
+      // Live clock for device status bar
+      useEffect(() => {
+        const timer = setInterval(() => {
+          setStatusTime(
+            new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+          );
+        }, 15000);
+        return () => clearInterval(timer);
+      }, []);
+
+      // Parse dependencies from package.json
+      const parsedDependencies = useMemo(() => {
+        try {
+          const pkg = JSON.parse(files['package.json'] || '{}');
+          return pkg.dependencies || {};
+        } catch {
+          return {};
+        }
+      }, [files]);
+
+      // Helper to append console logs
+      const appendLog = useCallback((level, args, source = 'Device') => {
+        const formatted = args
+          .map((a) => {
+            if (typeof a === 'object' && a !== null) {
+              try {
+                return JSON.stringify(a);
+              } catch {
+                return String(a);
+              }
+            }
+            return String(a);
+          })
+          .join(' ');
+
+        setLogs((prev) => [
+          ...prev.slice(-99),
+          {
+            id: `${Date.now()}-${Math.random()}`,
+            level,
+            timestamp: new Date().toLocaleTimeString([], { hour12: false }),
+            source,
+            text: formatted,
+          },
+        ]);
+      }, []);
+
+      // =======================================================================
+      // EDITOR, CODE PREDICTION & FILE MANAGEMENT HANDLERS
+      // =======================================================================
+      const computeCaretCoords = useCallback((text, pos) => {
+        const el = textareaRef.current;
+        const scrollTop = el ? el.scrollTop : 0;
+        const scrollLeft = el ? el.scrollLeft : 0;
+        const before = text.slice(0, pos);
+        const lines = before.split('\n');
+        const row = lines.length - 1;
+        const col = lines[row].length;
+
+        // Matches editor padding (top: 16px, left: 54px) & font metrics (line-height: 22px, JetBrains Mono 13.5px ~= 8.12px char width)
+        const charWidth = 8.12;
+        const lineHeight = 22;
+        const rawLeft = 54 + col * charWidth - scrollLeft;
+        const rawTop = 16 + (row + 1) * lineHeight - scrollTop + 4;
+
+        const maxLeft = el ? Math.max(60, el.clientWidth - 330) : 320;
+        const maxTop = el ? Math.max(40, el.clientHeight - 235) : 260;
+
+        return {
+          left: Math.min(Math.max(54, rawLeft), maxLeft),
+          top: rawTop > maxTop ? Math.max(12, rawTop - 232) : Math.max(24, rawTop),
+        };
+      }, []);
+
+      const refreshPredictions = useCallback(
+        (codeText, pos, forceTrigger = false) => {
+          if (!predictionEnabled && !forceTrigger) {
+            setPredictionState((prev) =>
+              prev.open || prev.ghostSuffix
+                ? { ...prev, open: false, items: [], ghostSuffix: '' }
+                : prev
+            );
+            return;
+          }
+
+          const res = computeCodePredictions({
+            code: codeText,
+            cursorPos: pos,
+            activeFile,
+            files,
+            dependencies: parsedDependencies,
+            forceTrigger,
+          });
+
+          const coords = computeCaretCoords(codeText, pos);
+          setPredictionState({
+            open: res.items.length > 0,
+            items: res.items,
+            selectedIndex: 0,
+            replaceStart: res.replaceStart,
+            replaceEnd: res.replaceEnd,
+            ghostSuffix: res.ghostSuffix,
+            coords,
+          });
+        },
+        [predictionEnabled, activeFile, files, parsedDependencies, computeCaretCoords]
+      );
+
+      const applyPrediction = useCallback(
+        (item) => {
+          if (!item) return;
+          const current = files[activeFile] || '';
+          const { replaceStart, replaceEnd } = predictionState;
+
+          // Support $0 cursor placeholder inside snippet/prop insertions
+          const rawInsert = item.insert || item.label;
+          const markerIdx = rawInsert.indexOf('$0');
+          const cleanInsert = rawInsert.replace(/\$0/g, '');
+          const nextCursor =
+            markerIdx !== -1 ? replaceStart + markerIdx : replaceStart + cleanInsert.length;
+
+          const updated =
+            current.slice(0, replaceStart) + cleanInsert + current.slice(replaceEnd);
+
+          setFiles((prev) => ({ ...prev, [activeFile]: updated }));
+          setCursorPos(nextCursor);
+          setPredictionState((prev) => ({
+            ...prev,
+            open: false,
+            items: [],
+            ghostSuffix: '',
+          }));
+
+          requestAnimationFrame(() => {
+            const el = textareaRef.current;
+            if (el) {
+              el.focus();
+              el.selectionStart = el.selectionEnd = nextCursor;
+            }
+          });
+        },
+        [files, activeFile, predictionState]
+      );
+
+      // Keep active autocomplete popup item scrolled into view
+      useEffect(() => {
+        if (!predictionState.open || !popupListRef.current) return;
+        const activeEl = popupListRef.current.children[predictionState.selectedIndex];
+        if (activeEl) {
+          activeEl.scrollIntoView({ block: 'nearest' });
+        }
+      }, [predictionState.selectedIndex, predictionState.open]);
+
+      const handleCodeChange = (e) => {
+        const val = e.target.value;
+        const pos = e.target.selectionStart ?? val.length;
+        setFiles((prev) => ({ ...prev, [activeFile]: val }));
+        setCursorPos(pos);
+        refreshPredictions(val, pos, false);
+      };
+
+      const handleEditorSelect = (e) => {
+        const pos = e.target.selectionStart ?? 0;
+        setCursorPos(pos);
+      };
+
+      const handleEditorScroll = (e) => {
+        const { scrollTop, scrollLeft } = e.target;
+        if (highlightRef.current) {
+          highlightRef.current.scrollTop = scrollTop;
+          highlightRef.current.scrollLeft = scrollLeft;
+        }
+        if (ghostRef.current) {
+          ghostRef.current.scrollTop = scrollTop;
+          ghostRef.current.scrollLeft = scrollLeft;
+        }
+        if (lineNumbersRef.current) {
+          lineNumbersRef.current.scrollTop = scrollTop;
+        }
+        if (predictionState.open) {
+          setPredictionState((prev) => ({ ...prev, open: false }));
+        }
+      };
+
+      const handleEditorKeyDown = (e) => {
+        // Manual trigger: Ctrl+Space or Cmd+Space
+        if ((e.ctrlKey || e.metaKey) && e.code === 'Space') {
+          e.preventDefault();
+          const pos = e.target.selectionStart ?? 0;
+          refreshPredictions(files[activeFile] || '', pos, true);
+          return;
+        }
+
+        // Prediction popup keyboard navigation
+        if (predictionState.open && predictionState.items.length > 0) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setPredictionState((prev) => ({
+              ...prev,
+              selectedIndex: (prev.selectedIndex + 1) % prev.items.length,
+            }));
+            return;
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setPredictionState((prev) => ({
+              ...prev,
+              selectedIndex:
+                (prev.selectedIndex - 1 + prev.items.length) % prev.items.length,
+            }));
+            return;
+          }
+          if (e.key === 'Tab' || e.key === 'Enter') {
+            e.preventDefault();
+            applyPrediction(predictionState.items[predictionState.selectedIndex]);
+            return;
+          }
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            setPredictionState((prev) => ({
+              ...prev,
+              open: false,
+              ghostSuffix: '',
+            }));
+            return;
+          }
+        }
+
+        // Accept inline ghost completion via Tab even if popup was dismissed
+        if (e.key === 'Tab' && predictionState.ghostSuffix) {
+          e.preventDefault();
+          const current = files[activeFile] || '';
+          const pos = e.target.selectionStart ?? cursorPos;
+          const ghost = predictionState.ghostSuffix;
+          const updated = current.slice(0, pos) + ghost + current.slice(pos);
+          const nextPos = pos + ghost.length;
+          setFiles((prev) => ({ ...prev, [activeFile]: updated }));
+          setCursorPos(nextPos);
+          setPredictionState((prev) => ({ ...prev, open: false, ghostSuffix: '' }));
+          requestAnimationFrame(() => {
+            const el = textareaRef.current;
+            if (el) {
+              el.selectionStart = el.selectionEnd = nextPos;
+            }
+          });
+          return;
+        }
+
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const el = e.target;
+          const start = el.selectionStart;
+          const end = el.selectionEnd;
+          const current = files[activeFile] || '';
+          const updated = current.substring(0, start) + '  ' + current.substring(end);
+          setFiles((prev) => ({ ...prev, [activeFile]: updated }));
+          setCursorPos(start + 2);
+          requestAnimationFrame(() => {
+            el.selectionStart = el.selectionEnd = start + 2;
+          });
+        }
+      };
+
+      const handleFormatCode = () => {
+        const code = files[activeFile] || '';
+        const lines = code.split('\n');
+        let indent = 0;
+        const formatted = lines
+          .map((rawLine) => {
+            const trimmed = rawLine.trim();
+            if (!trimmed) return '';
+            if (/^[}\])]/.test(trimmed)) {
+              indent = Math.max(0, indent - 1);
+            }
+            const out = '  '.repeat(indent) + trimmed;
+            const opens = (trimmed.match(/[{[(]/g) || []).length;
+            const closes = (trimmed.match(/[}\])]/g) || []).length;
+            indent = Math.max(0, indent + (opens - closes));
+            return out;
+          })
+          .join('\n');
+
+        setFiles((prev) => ({ ...prev, [activeFile]: formatted }));
+        appendLog('info', [`Formatted ${activeFile}`], 'Editor');
+      };
+
+      const handleSelectTemplate = (key) => {
+        const tpl = TEMPLATES[key];
+        if (!tpl) return;
+        setSelectedTemplateKey(key);
+        setFiles({ ...tpl.files });
+        const fileKeys = Object.keys(tpl.files);
+        setOpenTabs(fileKeys.slice(0, 2));
+        setActiveFile('App.js');
+        setProjectTitle(tpl.name);
+        appendLog('info', [`Loaded template: "${tpl.name}"`], 'Snack');
+      };
+
+      const openFile = (filename) => {
+        if (!openTabs.includes(filename)) {
+          setOpenTabs((prev) => [...prev, filename]);
+        }
+        setActiveFile(filename);
+      };
+
+      const closeTab = (e, filename) => {
+        e.stopPropagation();
+        if (openTabs.length <= 1) return;
+        const nextTabs = openTabs.filter((t) => t !== filename);
+        setOpenTabs(nextTabs);
+        if (activeFile === filename) {
+          setActiveFile(nextTabs[nextTabs.length - 1]);
+        }
+      };
+
+      const handleCreateFile = (e) => {
+        e.preventDefault();
+        const clean = newFileName.trim().replace(/^\/+/, '');
+        if (!clean) return;
+        const finalName = clean.includes('.') ? clean : `${clean}.js`;
+        if (files[finalName] !== undefined) {
+          openFile(finalName);
+          setIsAddingFile(false);
+          setNewFileName('');
+          return;
+        }
+        const compName = finalName
+          .split('/')
+          .pop()
+          .replace(/\.[^.]+$/, '')
+          .replace(/[^a-zA-Z0-9]/g, '') || 'CustomComponent';
+
+        const boilerplate = finalName.endsWith('.json')
+          ? '{\n  \n}'
+          : finalName.endsWith('.md')
+          ? `# ${compName}\n\nNotes here.`
+          : `import React from 'react';\nimport { View, Text, StyleSheet } from 'react-native';\n\nexport default function ${compName}() {\n  return (\n    <View style={styles.box}>\n      <Text style={styles.text}>${compName} Component</Text>\n    </View>\n  );\n}\n\nconst styles = StyleSheet.create({\n  box: { padding: 16, alignItems: 'center' },\n  text: { fontSize: 15, fontWeight: '600' },\n});\n`;
+
+        setFiles((prev) => ({ ...prev, [finalName]: boilerplate }));
+        openFile(finalName);
+        setIsAddingFile(false);
+        setNewFileName('');
+        appendLog('info', [`Created file ${finalName}`], 'Explorer');
+      };
+
+      const handleDeleteFile = (e, filename) => {
+        e.stopPropagation();
+        if (filename === 'App.js' || filename === 'package.json') return;
+        setFiles((prev) => {
+          const copy = { ...prev };
+          delete copy[filename];
+          return copy;
+        });
+        const nextTabs = openTabs.filter((t) => t !== filename);
+        setOpenTabs(nextTabs.length ? nextTabs : ['App.js']);
+        if (activeFile === filename) {
+          setActiveFile('App.js');
+        }
+        appendLog('warn', [`Deleted ${filename}`], 'Explorer');
+      };
+
+      const handleAddPackage = (e) => {
+        e.preventDefault();
+        const pkgName = newPackageInput.trim().toLowerCase();
+        if (!pkgName) return;
+        try {
+          const currentPkg = JSON.parse(files['package.json'] || '{"dependencies":{}}');
+          currentPkg.dependencies = currentPkg.dependencies || {};
+          currentPkg.dependencies[pkgName] = 'latest';
+          setFiles((prev) => ({
+            ...prev,
+            'package.json': JSON.stringify(currentPkg, null, 2),
+          }));
+          setNewPackageInput('');
+          setPackageToast(`Added ${pkgName}`);
+          appendLog('info', [`Installed ${pkgName}@latest`], 'Expo PM');
+          setTimeout(() => setPackageToast(''), 2500);
+        } catch {
+          appendLog('error', ['Invalid package.json format'], 'Expo PM');
+        }
+      };
+
+      // =======================================================================
+      // LIVE BUNDLER & SELF-CONTAINED MODULE EVALUATOR
+      // =======================================================================
+      const compileAndRun = useCallback(() => {
+        try {
+          const rnShim = createReactNativeShim((alertPayload) => {
+            setNativeAlert(alertPayload);
+            appendLog('info', [`Alert: ${alertPayload.title || ''} ${alertPayload.message || ''}`.trim()], 'Alert');
+          });
+
+          const builtInModules = createExpoEcosystemModules(rnShim, sdkVersion, appendLog);
+          const moduleCache = {};
+
+          const sandboxConsole = {
+            log: (...args) => appendLog('info', args, 'Console'),
+            info: (...args) => appendLog('info', args, 'Console'),
+            warn: (...args) => appendLog('warn', args, 'Console'),
+            error: (...args) => appendLog('error', args, 'Console'),
+          };
+
+          const evaluateFileModule = (filePath) => {
+            if (moduleCache[filePath]) {
+              return moduleCache[filePath].exports;
+            }
+
+            const rawSource = files[filePath];
+            if (rawSource === undefined) {
+              throw new Error(`Entry file "${filePath}" was not found in project.`);
+            }
+
+            const mod = { exports: {} };
+            moduleCache[filePath] = mod;
+
+            if (filePath.endsWith('.json')) {
+              mod.exports = JSON.parse(rawSource);
+              return mod.exports;
+            }
+
+            if (/\.(png|jpg|jpeg|gif|svg|webp)$/i.test(filePath)) {
+              mod.exports = { uri: rawSource };
+              return mod.exports;
+            }
+
+            const compiledCode = transpileSourceToCommonJS(rawSource, filePath);
+
+            const localRequire = (reqId) => {
+              // 1. Direct built-in module match
+              if (Object.prototype.hasOwnProperty.call(builtInModules, reqId)) {
+                return builtInModules[reqId];
+              }
+              // 2. Vector icons subpath match (e.g., @expo/vector-icons/Ionicons)
+              if (reqId.startsWith('@expo/vector-icons/')) {
+                return builtInModules['@expo/vector-icons'];
+              }
+              // 3. Relative or project alias import
+              if (reqId.startsWith('.') || reqId.startsWith('/') || reqId.startsWith('@/') || reqId.startsWith('~/')) {
+                const resolved = resolveProjectFilePath(filePath, reqId, files);
+                if (resolved) {
+                  return evaluateFileModule(resolved);
+                }
+                throw new Error(`Unable to resolve local module "${reqId}" from "${filePath}"`);
+              }
+              // 4. Graceful proxy fallback for arbitrary npm packages (never blocks offline/CDN)
+              return createFallbackModuleProxy(reqId, rnShim, appendLog);
+            };
+
+            const fn = new Function(
+              'require',
+              'module',
+              'exports',
+              'React',
+              'console',
+              compiledCode
+            );
+            fn(localRequire, mod, mod.exports, React, sandboxConsole);
+            return mod.exports;
+          };
+
+          const entryFile = files['App.js'] !== undefined
+            ? 'App.js'
+            : files['App.tsx'] !== undefined
+            ? 'App.tsx'
+            : Object.keys(files).find((f) => /\.(js|jsx|ts|tsx)$/.test(f)) || 'App.js';
+
+          const entryExports = evaluateFileModule(entryFile);
+          const RootAppComponent = entryExports?.default || entryExports;
+
+          if (typeof RootAppComponent !== 'function') {
+            throw new Error(`"${entryFile}" must export a default React component function.`);
+          }
+
+          setCompileError(null);
+          setCompiledComponent(() => RootAppComponent);
+        } catch (err) {
+          const msg = err?.message || String(err);
+          setCompileError(msg);
+          appendLog('error', [msg], 'Bundler');
+        }
+      }, [files, sdkVersion, appendLog]);
+
+      // Automatically compile & render on mount, file edits, template switches, and platform changes
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          compileAndRun();
+        }, 120);
+        return () => clearTimeout(timer);
+      }, [compileAndRun, platform]);
+
+      const currentCode = files[activeFile] || '';
+      const lineCount = Math.max(1, currentCode.split('\n').length);
+
+      // Compute device dimensions based on platform & orientation
+      const getDeviceGeometry = () => {
+        if (platform === 'web') {
+          return { width: 420, height: 660, radius: 14, label: 'Web Browser (Responsive)' };
+        }
+        if (orientation === 'landscape') {
+          return { width: 580, height: 300, radius: 38, label: platform === 'ios' ? 'iPhone 16 Pro' : 'Pixel 9 Pro' };
+        }
+        return { width: 326, height: 664, radius: 44, label: platform === 'ios' ? 'iPhone 16 Pro' : 'Pixel 9 Pro' };
+      };
+
+      const geom = getDeviceGeometry();
+
+      return (
+        <div className="h-screen w-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-[#0b0e14] text-slate-900 dark:text-slate-100">
+          {/* ================================================================= */}
+          {/* 1. TOP NAVIGATION BAR                                             */}
+          {/* ================================================================= */}
+          <header className="h-14 px-4 border-b border-slate-200 dark:border-[#232a38] bg-white dark:bg-[#11151d] flex items-center justify-between gap-3 shrink-0 z-20">
+            {/* Left: Brand & Project Title */}
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#4630eb] flex items-center justify-center shadow-sm">
+                  <span className="text-white font-bold text-base leading-none">▲</span>
+                </div>
+                <span className="font-bold text-base tracking-tight hidden sm:inline">Snack</span>
+              </div>
+
+              <span className="text-slate-300 dark:text-slate-700">/</span>
+
+              {isEditingTitle ? (
+                <input
+                  autoFocus
+                  value={projectTitle}
+                  onChange={(e) => setProjectTitle(e.target.value)}
+                  onBlur={() => setIsEditingTitle(false)}
+                  onKeyDown={(e) => e.key === 'Enter' && setIsEditingTitle(false)}
+                  className="bg-slate-100 dark:bg-[#181e29] border border-[#4630eb] rounded px-2 py-1 text-sm font-semibold outline-none w-44 sm:w-56"
+                />
+              ) : (
+                <button
+                  onClick={() => setIsEditingTitle(true)}
+                  title="Click to rename Snack"
+                  className="group flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-[#181e29] transition truncate"
+                >
+                  <span className="font-semibold text-sm truncate">{projectTitle}</span>
+                  <i data-lucide="pencil" className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition"></i>
+                </button>
+              )}
+
+              {/* SDK Version Selector */}
+              <div className="hidden md:flex items-center gap-1.5 bg-slate-100 dark:bg-[#181e29] border border-slate-200 dark:border-[#232a38] rounded-md px-2.5 py-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Expo
+                </span>
+                <select
+                  value={sdkVersion}
+                  onChange={(e) => {
+                    setSdkVersion(e.target.value);
+                    appendLog('info', [`Switched runtime to Expo SDK v${e.target.value}`], 'SDK');
+                  }}
+                  className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none cursor-pointer"
+                >
+                  <option value="52.0.0" className="dark:bg-[#181e29]">SDK 52.0.0</option>
+                  <option value="51.0.0" className="dark:bg-[#181e29]">SDK 51.0.0</option>
+                  <option value="50.0.0" className="dark:bg-[#181e29]">SDK 50.0.0</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Center: Templates Dropdown */}
+            <div className="hidden lg:flex items-center gap-2">
+              <div className="flex items-center gap-2 bg-slate-100 dark:bg-[#181e29] border border-slate-200 dark:border-[#232a38] rounded-lg px-3 py-1.5">
+                <i data-lucide="layout-template" className="w-3.5 h-3.5 text-[#4630eb] dark:text-indigo-400"></i>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Template:</span>
+                <select
+                  value={selectedTemplateKey}
+                  onChange={(e) => handleSelectTemplate(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
+                >
+                  {Object.entries(TEMPLATES).map(([key, tpl]) => (
+                    <option key={key} value={key} className="dark:bg-[#181e29]">
+                      {tpl.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Right: Actions (Format, Run, Theme Toggle) */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => {
+                  const next = !predictionEnabled;
+                  setPredictionEnabled(next);
+                  if (!next) {
+                    setPredictionState((prev) => ({ ...prev, open: false, ghostSuffix: '' }));
+                  } else {
+                    refreshPredictions(files[activeFile] || '', cursorPos, true);
+                  }
+                  appendLog('info', [`Code prediction ${next ? 'enabled' : 'disabled'}`], 'Editor');
+                }}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                  predictionEnabled
+                    ? 'border-[#4630eb]/40 bg-[#4630eb]/10 text-[#4630eb] dark:text-indigo-300'
+                    : 'border-slate-200 dark:border-[#232a38] bg-white dark:bg-[#181e29] text-slate-500'
+                }`}
+                title="Toggle AI/IntelliSense Code Prediction (Ctrl+Space)"
+              >
+                <i data-lucide="wand-2" className="w-3.5 h-3.5"></i>
+                <span className="hidden md:inline">Predict</span>
+              </button>
+
+              <button
+                onClick={handleFormatCode}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-[#232a38] bg-white dark:bg-[#181e29] hover:bg-slate-100 dark:hover:bg-[#202736] transition"
+                title="Auto-indent active file"
+              >
+                <i data-lucide="sparkles" className="w-3.5 h-3.5 text-amber-500"></i>
+                <span className="hidden sm:inline">Format Code</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  compileAndRun();
+                  appendLog('info', ['Manual reload triggered'], 'Bundler');
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#4630eb] hover:bg-[#5844f5] text-white shadow-sm transition active:scale-95"
+              >
+                <i data-lucide="play" className="w-3.5 h-3.5 fill-current"></i>
+                <span>Run</span>
+              </button>
+
+              <button
+                onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                className="p-2 rounded-lg border border-slate-200 dark:border-[#232a38] bg-white dark:bg-[#181e29] hover:bg-slate-100 dark:hover:bg-[#202736] transition"
+                title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
+              >
+                {theme === 'dark' ? (
+                  <i data-lucide="sun" className="w-4 h-4 text-amber-400"></i>
+                ) : (
+                  <i data-lucide="moon" className="w-4 h-4 text-slate-700"></i>
+                )}
+              </button>
+            </div>
+          </header>
+
+          {/* ================================================================= */}
+          {/* 2. THREE-PANE IDE WORKSPACE                                       */}
+          {/* ================================================================= */}
+          <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+            {/* --------------------------------------------------------------- */}
+            {/* LEFT PANE: FILE EXPLORER & PACKAGES                             */}
+            {/* --------------------------------------------------------------- */}
+            <aside className="w-full lg:w-60 xl:w-64 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-[#232a38] bg-slate-50/70 dark:bg-[#11151d] flex flex-col shrink-0 max-h-48 lg:max-h-none">
+              {/* Project Files Header */}
+              <div className="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-200/70 dark:border-[#232a38]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Project Files
+                </span>
+                <button
+                  onClick={() => setIsAddingFile((v) => !v)}
+                  className="p-1 rounded hover:bg-slate-200 dark:hover:bg-[#181e29] text-slate-600 dark:text-slate-300 transition"
+                  title="New File"
+                >
+                  <i data-lucide="file-plus" className="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              {/* New File Input Form */}
+              {isAddingFile && (
+                <form onSubmit={handleCreateFile} className="p-2 border-b border-slate-200 dark:border-[#232a38] bg-white dark:bg-[#181e29]">
+                  <input
+                    autoFocus
+                    type="text"
+                    value={newFileName}
+                    onChange={(e) => setNewFileName(e.target.value)}
+                    placeholder="components/Header.js"
+                    className="w-full text-xs px-2 py-1.5 rounded bg-slate-100 dark:bg-[#0b0e14] border border-[#4630eb] outline-none font-mono-code"
+                  />
+                  <div className="flex justify-end gap-1.5 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingFile(false)}
+                      className="text-[11px] px-2 py-0.5 text-slate-500 hover:text-slate-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="text-[11px] px-2.5 py-0.5 rounded bg-[#4630eb] text-white font-semibold"
+                    >
+                      Create
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* File Tree List */}
+              <div className="flex-1 overflow-y-auto py-1.5 px-2 space-y-0.5">
+                {Object.keys(files).map((filePath) => {
+                  const isActive = activeFile === filePath;
+                  const isProtected = filePath === 'App.js' || filePath === 'package.json';
+                  const isJson = filePath.endsWith('.json');
+                  const isMd = filePath.endsWith('.md');
+
+                  return (
+                    <div
+                      key={filePath}
+                      onClick={() => openFile(filePath)}
+                      className={`group flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs cursor-pointer transition ${
+                        isActive
+                          ? 'bg-[#4630eb]/12 dark:bg-[#4630eb]/25 text-[#4630eb] dark:text-indigo-300 font-semibold'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#181e29]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`text-[10px] font-bold px-1 rounded ${
+                            isJson
+                              ? 'text-amber-500 bg-amber-500/10'
+                              : isMd
+                              ? 'text-sky-500 bg-sky-500/10'
+                              : 'text-yellow-500 bg-yellow-500/10'
+                          }`}
+                        >
+                          {isJson ? '{}' : isMd ? 'MD' : 'JS'}
+                        </span>
+                        <span className="truncate font-mono-code text-[12px]">{filePath}</span>
+                      </div>
+
+                      {!isProtected && (
+                        <button
+                          onClick={(e) => handleDeleteFile(e, filePath)}
+                          className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition"
+                          title="Delete file"
+                        >
+                          <i data-lucide="trash-2" className="w-3 h-3"></i>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Dependencies / Packages Section */}
+              <div className="border-t border-slate-200 dark:border-[#232a38] p-3 bg-slate-100/60 dark:bg-[#0e1219] hidden lg:block">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Dependencies
+                  </span>
+                  {packageToast && (
+                    <span className="text-[10px] font-semibold text-emerald-500">{packageToast}</span>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 max-h-32 overflow-y-auto mb-2.5 pr-1">
+                  {Object.entries(parsedDependencies).map(([pkg, ver]) => (
+                    <div
+                      key={pkg}
+                      className="flex items-center justify-between text-[11px] px-2 py-1 rounded bg-white dark:bg-[#181e29] border border-slate-200/80 dark:border-[#232a38]"
+                    >
+                      <span className="font-mono-code truncate text-slate-700 dark:text-slate-200">{pkg}</span>
+                      <span className="text-slate-400 font-mono-code text-[10px] ml-2 shrink-0">{ver}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <form onSubmit={handleAddPackage} className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newPackageInput}
+                    onChange={(e) => setNewPackageInput(e.target.value)}
+                    placeholder="Add npm package..."
+                    className="flex-1 min-w-0 text-[11px] px-2.5 py-1.5 rounded-md bg-white dark:bg-[#181e29] border border-slate-200 dark:border-[#232a38] focus:border-[#4630eb] outline-none font-mono-code"
+                  />
+                  <button
+                    type="submit"
+                    className="px-2.5 py-1.5 rounded-md bg-slate-800 dark:bg-[#232a38] hover:bg-[#4630eb] text-white text-xs font-semibold transition"
+                    title="Install Package"
+                  >
+                    +
+                  </button>
+                </form>
+              </div>
+            </aside>
+
+            {/* --------------------------------------------------------------- */}
+            {/* CENTER PANE: CODE EDITOR & BOTTOM LOGS CONSOLE                  */}
+            {/* --------------------------------------------------------------- */}
+            <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-[#0b0e14]">
+              {/* Editor Tab Bar */}
+              <div className="h-9 flex items-center bg-slate-100 dark:bg-[#11151d] border-b border-slate-200 dark:border-[#232a38] overflow-x-auto shrink-0">
+                {openTabs.map((tab) => {
+                  const active = tab === activeFile;
+                  return (
+                    <div
+                      key={tab}
+                      onClick={() => setActiveFile(tab)}
+                      className={`h-full flex items-center gap-2 px-3.5 text-xs font-mono-code border-r border-slate-200 dark:border-[#232a38] cursor-pointer transition shrink-0 ${
+                        active
+                          ? 'bg-white dark:bg-[#0b0e14] text-[#4630eb] dark:text-white font-semibold border-t-2 border-t-[#4630eb]'
+                          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-[#181e29]'
+                      }`}
+                    >
+                      <span>{tab}</span>
+                      {openTabs.length > 1 && (
+                        <button
+                          onClick={(e) => closeTab(e, tab)}
+                          className="hover:text-red-400 rounded p-0.5"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Syntax Highlighted Code Editor */}
+              <div className="flex-1 relative min-h-0 overflow-hidden">
+                {/* Line Numbers Gutter */}
+                <div
+                  ref={lineNumbersRef}
+                  aria-hidden="true"
+                  className="absolute top-0 left-0 bottom-0 w-11 py-4 pr-2.5 text-right font-mono-code text-[13px] leading-[22px] text-slate-400 dark:text-slate-600 bg-slate-50/70 dark:bg-[#0d1118] border-r border-slate-200/60 dark:border-[#1c222e] select-none overflow-hidden z-10"
+                >
+                  {Array.from({ length: lineCount }, (_, idx) => (
+                    <div key={idx}>{idx + 1}</div>
+                  ))}
+                </div>
+
+                {/* Synchronized Highlight Layer + Transparent Textarea */}
+                <div className="editor-container">
+                  <pre
+                    ref={highlightRef}
+                    aria-hidden="true"
+                    className="editor-highlight font-mono-code"
+                    dangerouslySetInnerHTML={{
+                      __html: highlightSyntax(currentCode, activeFile) + '\n',
+                    }}
+                  />
+
+                  {/* Inline Ghost-Text Prediction Layer */}
+                  {predictionEnabled && predictionState.ghostSuffix && (
+                    <pre
+                      ref={ghostRef}
+                      aria-hidden="true"
+                      className="editor-ghost font-mono-code"
+                    >
+                      {currentCode.slice(0, cursorPos)}
+                      <span className="ghost-suggestion">{predictionState.ghostSuffix}</span>
+                    </pre>
+                  )}
+
+                  <textarea
+                    ref={textareaRef}
+                    value={currentCode}
+                    onChange={handleCodeChange}
+                    onSelect={handleEditorSelect}
+                    onClick={handleEditorSelect}
+                    onBlur={() =>
+                      setTimeout(
+                        () => setPredictionState((prev) => ({ ...prev, open: false })),
+                        140
+                      )
+                    }
+                    onScroll={handleEditorScroll}
+                    onKeyDown={handleEditorKeyDown}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    className="editor-textarea font-mono-code"
+                  />
+
+                  {/* Floating IntelliSense / Code Prediction Popup */}
+                  {predictionEnabled &&
+                    predictionState.open &&
+                    predictionState.items.length > 0 && (
+                      <div
+                        style={{
+                          top: predictionState.coords.top,
+                          left: predictionState.coords.left,
+                        }}
+                        className="absolute z-30 w-80 max-w-[calc(100%-70px)] rounded-xl border border-slate-200 dark:border-[#2c3547] bg-white/95 dark:bg-[#161b26]/95 backdrop-blur-md shadow-2xl overflow-hidden text-xs"
+                      >
+                        <div
+                          ref={popupListRef}
+                          className="max-h-44 overflow-y-auto divide-y divide-slate-100 dark:divide-[#202736]"
+                        >
+                          {predictionState.items.map((item, idx) => {
+                            const isSelected = idx === predictionState.selectedIndex;
+                            const badgeColors = {
+                              Component: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
+                              Hook: 'bg-purple-500/15 text-purple-600 dark:text-purple-300',
+                              API: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
+                              Prop: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
+                              Style: 'bg-pink-500/15 text-pink-600 dark:text-pink-300',
+                              Import: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300',
+                              Snippet: 'bg-orange-500/15 text-orange-600 dark:text-orange-300',
+                              Symbol: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+                            };
+                            return (
+                              <div
+                                key={`${item.kind}-${item.label}-${idx}`}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  applyPrediction(item);
+                                }}
+                                onMouseEnter={() =>
+                                  setPredictionState((prev) => ({
+                                    ...prev,
+                                    selectedIndex: idx,
+                                  }))
+                                }
+                                className={`px-2.5 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition ${
+                                  isSelected
+                                    ? 'bg-[#4630eb] text-white'
+                                    : 'hover:bg-slate-100 dark:hover:bg-[#1e2534] text-slate-800 dark:text-slate-100'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                                      isSelected
+                                        ? 'bg-white/20 text-white'
+                                        : badgeColors[item.kind] || badgeColors.Symbol
+                                    }`}
+                                  >
+                                    {item.kind}
+                                  </span>
+                                  <span className="font-mono-code font-semibold truncate">
+                                    {item.label}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`text-[10px] font-mono-code truncate shrink-0 max-w-[115px] ${
+                                    isSelected ? 'text-indigo-100' : 'text-slate-400'
+                                  }`}
+                                >
+                                  {item.detail}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Active Item Documentation Footer */}
+                        {predictionState.items[predictionState.selectedIndex] && (
+                          <div className="px-2.5 py-1.5 bg-slate-50 dark:bg-[#10141c] border-t border-slate-200 dark:border-[#232a38] flex items-center justify-between gap-2 text-[10.5px] text-slate-500 dark:text-slate-400">
+                            <span className="truncate">
+                              {predictionState.items[predictionState.selectedIndex].doc}
+                            </span>
+                            <span className="shrink-0 font-mono-code text-[9.5px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-[#1e2534]">
+                              Tab ↵
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                </div>
+              </div>
+
+              {/* Collapsible Bottom Console / Logs Panel */}
+              <div
+                className={`border-t border-slate-200 dark:border-[#232a38] bg-slate-50 dark:bg-[#11151d] flex flex-col transition-all duration-200 shrink-0 ${
+                  isConsoleOpen ? 'h-44' : 'h-9'
+                }`}
+              >
+                <div
+                  onClick={() => setIsConsoleOpen((o) => !o)}
+                  className="h-9 px-3.5 flex items-center justify-between cursor-pointer hover:bg-slate-100 dark:hover:bg-[#181e29] select-none shrink-0"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <i
+                      data-lucide={isConsoleOpen ? 'chevron-down' : 'chevron-up'}
+                      className="w-3.5 h-3.5 text-slate-400"
+                    ></i>
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      Logs
+                    </span>
+                    <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-[#232a38] text-slate-600 dark:text-slate-300 font-mono-code">
+                      {logs.length}
+                    </span>
+                    {compileError && (
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-red-500/15 text-red-500 font-semibold">
+                        1 Build Error
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      onClick={() => setLogs([])}
+                      className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 px-2 py-0.5 rounded hover:bg-slate-200/70 dark:hover:bg-[#232a38]"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                {isConsoleOpen && (
+                  <div className="flex-1 overflow-y-auto px-3.5 py-2 font-mono-code text-xs space-y-1.5 bg-white dark:bg-[#0b0e14]">
+                    {logs.length === 0 ? (
+                      <div className="text-slate-400 italic text-[11px] py-2">
+                        No logs yet. Use console.log() in your React Native code to inspect output here.
+                      </div>
+                    ) : (
+                      logs.map((item) => (
+                        <div
+                          key={item.id}
+                          className={`flex items-start gap-2.5 py-1 px-2 rounded ${
+                            item.level === 'error'
+                              ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                              : item.level === 'warn'
+                              ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                              : 'text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className="text-[10px] text-slate-400 shrink-0 mt-0.5">
+                            {item.timestamp}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.2 rounded bg-slate-100 dark:bg-[#181e29] text-slate-500 dark:text-slate-400 shrink-0">
+                            {item.source}
+                          </span>
+                          <span className="break-all leading-relaxed">{item.text}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            </main>
+
+            {/* --------------------------------------------------------------- */}
+            {/* RIGHT PANE: DEVICE PREVIEW SIMULATOR & QR CODE                  */}
+            {/* --------------------------------------------------------------- */}
+            <section className="w-full lg:w-[430px] xl:w-[470px] border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#232a38] bg-slate-100/80 dark:bg-[#11151d] flex flex-col shrink-0">
+              {/* Platform Tabs */}
+              <div className="h-11 px-3 border-b border-slate-200 dark:border-[#232a38] flex items-center justify-between bg-white dark:bg-[#141923] shrink-0">
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#0b0e14] p-1 rounded-lg">
+                  {[
+                    { id: 'ios', label: 'iOS' },
+                    { id: 'android', label: 'Android' },
+                    { id: 'web', label: 'Web' },
+                    { id: 'device', label: 'My Device' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setPlatform(tab.id)}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
+                        platform === tab.id
+                          ? 'bg-white dark:bg-[#232a38] text-[#4630eb] dark:text-white shadow-sm'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Simulator Hardware Controls */}
+                {platform !== 'device' && (
+                  <div className="flex items-center gap-1">
+                    {platform !== 'web' && (
+                      <button
+                        onClick={() =>
+                          setOrientation((o) => (o === 'portrait' ? 'landscape' : 'portrait'))
+                        }
+                        className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-[#232a38] text-slate-600 dark:text-slate-300 transition"
+                        title="Rotate Device Orientation"
+                      >
+                        <i data-lucide="rotate-cw" className="w-3.5 h-3.5"></i>
+                      </button>
+                    )}
+
+                    <button
+                      onClick={() => {
+                        setRunNonce((n) => n + 1);
+                        compileAndRun();
+                      }}
+                      className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-[#232a38] text-slate-600 dark:text-slate-300 transition"
+                      title="Reload Simulator"
+                    >
+                      <i data-lucide="refresh-cw" className="w-3.5 h-3.5"></i>
+                    </button>
+
+                    <select
+                      value={deviceZoom}
+                      onChange={(e) => setDeviceZoom(Number(e.target.value))}
+                      className="text-[11px] font-semibold bg-slate-100 dark:bg-[#181e29] border border-slate-200 dark:border-[#232a38] rounded px-1.5 py-1 outline-none cursor-pointer"
+                      title="Preview Scale"
+                    >
+                      <option value={0.85}>85%</option>
+                      <option value={1}>100%</option>
+                      <option value={1.1}>110%</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Preview Stage */}
+              <div className="flex-1 overflow-auto flex flex-col items-center justify-center p-4 relative">
+                {platform === 'device' ? (
+                  /* MY DEVICE (EXPO GO QR CODE VIEW) */
+                  <div className="max-w-xs w-full bg-white dark:bg-[#181e29] border border-slate-200 dark:border-[#232a38] rounded-2xl p-6 text-center shadow-xl">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#4630eb]/10 text-[#4630eb] dark:text-indigo-300 text-[11px] font-bold mb-4">
+                      <span>●</span> Expo Go Ready (SDK {sdkVersion})
+                    </div>
+
+                    <div className="my-2 flex justify-center">
+                      <ExpoQRCode seed={`${projectTitle}-${sdkVersion}-${selectedTemplateKey}`} />
+                    </div>
+
+                    <h3 className="font-bold text-base mt-4 text-slate-900 dark:text-white">
+                      Run on your phone
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                      Open the <strong className="text-slate-700 dark:text-slate-200">Expo Go</strong> app on Android or your iOS Camera app to scan this QR code and launch{' '}
+                      <span className="font-semibold text-[#4630eb] dark:text-indigo-400">{projectTitle}</span>.
+                    </p>
+
+                    <div className="mt-4 pt-4 border-t border-slate-100 dark:border-[#232a38] flex items-center justify-between text-[11px] font-mono-code text-slate-500">
+                      <span className="truncate">exp://u.expo.dev/snack/{selectedTemplateKey}</span>
+                      <button
+                        onClick={() => appendLog('info', ['Copied Snack Expo URL to clipboard'], 'Share')}
+                        className="text-[#4630eb] dark:text-indigo-400 font-sans font-semibold hover:underline ml-2 shrink-0"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  /* INTERACTIVE DEVICE SIMULATOR FRAME */
+                  <div className="flex flex-col items-center">
+                    <div
+                      style={{
+                        width: geom.width,
+                        height: geom.height,
+                        borderRadius: geom.radius,
+                        transform: `scale(${deviceZoom})`,
+                        transformOrigin: 'center center',
+                      }}
+                      className={`device-bezel relative bg-[#12151c] flex flex-col overflow-hidden ${
+                        platform === 'web'
+                          ? 'border-2 border-slate-300 dark:border-[#2b3446]'
+                          : 'p-[11px] border-[3px] border-[#2b3240]'
+                      }`}
+                    >
+                      {/* Inner Screen */}
+                      <div
+                        style={{
+                          borderRadius: platform === 'web' ? 10 : geom.radius - 11,
+                        }}
+                        className="flex-1 w-full bg-white text-slate-900 flex flex-col overflow-hidden relative"
+                      >
+                        {/* Top Device Bar (iOS Notch / Android Punch-hole / Web Address Bar) */}
+                        {platform === 'web' ? (
+                          <div className="h-9 bg-slate-100 border-b border-slate-200 px-3 flex items-center gap-2 shrink-0">
+                            <div className="flex gap-1.5">
+                              <span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+                              <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                            </div>
+                            <div className="flex-1 bg-white rounded px-2.5 py-0.5 text-[11px] font-mono-code text-slate-500 border border-slate-200 truncate">
+                              http://localhost:8081
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-8 px-5 bg-white/95 backdrop-blur flex items-center justify-between text-[11px] font-bold text-slate-900 shrink-0 relative z-20">
+                            <span>{statusTime}</span>
+
+                            {/* Dynamic Island (iOS) or Camera Punch-hole (Android) */}
+                            {platform === 'ios' ? (
+                              <div className="w-20 h-4 bg-black rounded-full flex items-center justify-end pr-2">
+                                <span className="w-1.5 h-1.5 rounded-full bg-indigo-950 border border-indigo-700/40"></span>
+                              </div>
+                            ) : (
+                              <div className="w-3 h-3 bg-black rounded-full"></div>
+                            )}
+
+                            <div className="flex items-center gap-1 text-[10px]">
+                              <span>5G</span>
+                              <div className="w-4 h-2.5 border border-slate-900 rounded-[2px] p-[1px] flex items-center">
+                                <div className="w-full h-full bg-slate-900"></div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Rendered React Native App Viewport */}
+                        <div
+                          id="preview-root"
+                          className="flex-1 w-full h-full flex flex-col overflow-y-auto overflow-x-hidden relative bg-white"
+                        >
+                          {compileError ? (
+                            <div className="p-4 bg-[#1a0b0e] text-rose-100 h-full overflow-auto font-mono-code text-xs">
+                              <div className="bg-rose-600 text-white font-bold px-2.5 py-1 rounded text-[11px] inline-block mb-3">
+                                Bundling Error
+                              </div>
+                              <p className="text-rose-200 leading-relaxed whitespace-pre-wrap">
+                                {compileError}
+                              </p>
+                            </div>
+                          ) : compiledComponent ? (
+                            <PreviewErrorBoundary
+                              resetKey={runNonce}
+                              onRuntimeError={(err) =>
+                                appendLog('error', [err.message], 'Runtime')
+                              }
+                            >
+                              {React.createElement(compiledComponent, { key: runNonce })}
+                            </PreviewErrorBoundary>
+                          ) : (
+                            <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
+                              Bundling preview...
+                            </div>
+                          )}
+
+                          {/* Simulated Native Alert Modal (from Alert.alert) */}
+                          {nativeAlert && (
+                            <div className="absolute inset-0 bg-black/45 flex items-center justify-center p-6 z-30">
+                              <div className="bg-white/95 backdrop-blur rounded-2xl w-full max-w-[250px] overflow-hidden shadow-2xl text-center">
+                                <div className="p-4">
+                                  <div className="font-bold text-sm text-slate-900">
+                                    {nativeAlert.title}
+                                  </div>
+                                  {nativeAlert.message && (
+                                    <div className="text-xs text-slate-600 mt-1">
+                                      {nativeAlert.message}
+                                    </div>
+                                  )}
+                                </div>
+                                <button
+                                  onClick={() => setNativeAlert(null)}
+                                  className="w-full py-2.5 border-t border-slate-200 text-xs font-bold text-[#007aff] active:bg-slate-100"
+                                >
+                                  OK
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Bottom Home Indicator Bar (iOS / Android) */}
+                        {platform !== 'web' && (
+                          <div className="h-5 bg-white flex items-center justify-center shrink-0">
+                            <div
+                              className={`bg-slate-900/80 rounded-full ${
+                                platform === 'ios' ? 'w-28 h-1' : 'w-20 h-1'
+                              }`}
+                            ></div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {geom.label} · {orientation === 'portrait' ? 'Portrait' : 'Landscape'}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
